@@ -13,6 +13,7 @@
   const mhz = (bin) => (hz(bin) / 1e6).toFixed(4);
   const utc = (i) => new Date(startMs + i * stepMs).toISOString();
   const icons = {
+    bars: "M3 19V13M8 19V5M13 19V10M18 19V3M23 19V14",
     list: "M3 5H5M3 12H5M3 19H5M9 5H21M9 12H21M9 19H21",
     play: "M6 4L19 12L6 20Z",
     pause: "M6 5H9V19H6ZM15 5H18V19H15Z",
@@ -428,6 +429,7 @@
       e.metaKey ||
       $("help").open ||
       $("catalog").open ||
+      $("analysis").open ||
       e.target.matches("input,select")
     )
       return;
@@ -474,7 +476,8 @@
     events = SentinelEvents.detect(frames, threshold);
     if ($("order").value === "power") events.sort((a, b) => b.peakDb - a.peakDb);
     if ($("order").value === "duration") events.sort((a, b) => b.end - b.start - (a.end - a.start));
-    $("total").textContent = threshold === -65 ? events.length : events.length + " ≥ " + threshold + " dB";
+    $("total").textContent =
+      threshold === -65 ? events.length : events.length + " ≥ " + threshold + " dB";
     $("resultCount").textContent = events.length
       ? events.length + " events at or above " + threshold + " relative dB · Synthetic data"
       : "No events at this threshold. Try a lower value.";
@@ -551,6 +554,29 @@
     download(lines, "sentinel-synthetic-events.csv");
   };
   refreshEvents();
+  SentinelHistory.attach({
+    frames,
+    bins,
+    stepMs,
+    utc,
+    hz,
+    mhz,
+    clamp,
+    surface,
+    line,
+    text,
+    download,
+    open() {
+      pause();
+      return { frame: state.frame, bin: state.bin };
+    },
+    inspect(frame, bin) {
+      state.track = -1;
+      state.bin = bin;
+      seek(frame);
+      $("spectrum").focus();
+    },
+  });
   const observer = new ResizeObserver(render);
   for (const el of [$("spectrum"), $("waterfall"), $("overview")]) observer.observe(el);
   render();

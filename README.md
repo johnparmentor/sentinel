@@ -12,6 +12,23 @@ An offline spectrum replay dashboard for exploring how synthetic signals change 
 4. Choose **1 gap** to jump to the missing interval. Advance three frames to see the data return. A quiet interval still contains noise. A missing frame has no sample or CSV export.
 5. **Export CSV** saves 640 rows for the current frame. The source field identifies the synthetic fixture. Frame and bin indices are zero-based in data. The frame counter in the footer is one-based.
 
+## Explore occupancy and history
+
+Open **Occupancy** to compare the entire two-minute replay or one of four 30-second windows. Each opening starts with the full replay and the frequency currently under inspection. The threshold is shared with Events and persists until you reload.
+
+![Occupancy, frequency over time, and bin power for a synthetic burst](docs/occupancy.png)
+
+1. Start at **905.1250 MHz** and **−65 relative dB**. The selected bin is occupied for 132 of 477 observed frames (27.7%). A sample exactly at the threshold counts.
+2. Select **30–60 s**. The amber stripe marks three missing frames. Coverage is 117/120 (97.5%). These frames contribute neither occupied nor quiet samples.
+3. Choose a bin in the top plot, or click the history map to choose both time and frequency. Horizontal time labels are seconds from 12:00 UTC. The lower trace shows power at a fixed frequency, including when a drifting tone moves away. The amber dashed line is the threshold.
+4. **Find peak** selects the strongest observed sample in that bin, even if every observation was quiet. Ties use the earliest sample. **View in replay** pins that bin and pauses on the selected frame. Escape returns without moving the replay.
+
+For precise selection use arrow keys on the top or bottom plot. Home and End select the first or last value. Page Up and Page Down move ten steps. On small screens several bins may share a pixel. Use keyboard controls or the CSV files for exact values.
+
+**Time occupied** divides the selected bin’s hits by observed frames. **Band occupancy** divides all hits by observed frames × 640 bins. **Coverage** divides observed frames by scheduled frames. This interpretation assumes the fixed time and frequency spacing of the synthetic fixture. It does not estimate transmitter airtime or identify a source.
+
+**Bins CSV** exports each frequency's counts, occupancy ratio (0 to 1), peak and UTC bounds. The end time is exclusive. **History CSV** exports every scheduled frame for the selected bin with the occupied bin count across the band. Missing frames retain their UTC times and have blank power and count fields.
+
 ## Find an event
 
 Open **Events** and choose a relative power threshold. At −65 dB there are 15 events. Set it to −35 dB to isolate the six strongest bursts. Sort by start time, duration or peak power and choose a row to pause on its strongest sample. The event CSV includes the selected threshold, UTC interval, peak and frequency extent.
@@ -33,7 +50,7 @@ Power values are uncalibrated relative dB. Track labels describe generated featu
 The runtime uses plain JavaScript and Canvas. The generator in `replay.js` is independent of the presentation in `dashboard.js`. The generator and portable build use Node.js built-ins only.
 
 ```sh
-node --test replay.test.cjs events.test.cjs
+node --test replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
 node pack.cjs
 ```
 

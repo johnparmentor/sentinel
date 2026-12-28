@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           node --version
-          node --test replay.test.cjs events.test.cjs
+          node --test replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
           node pack.cjs
           sha256sum dist/SENTINEL.html
       - name: Check portable dashboard in Chrome

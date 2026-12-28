@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="replay.js"></script>
   <script defer src="events.js"></script>
+  <script defer src="occupancy.js"></script>
+  <script defer src="history.js"></script>
   <script defer src="dashboard.js"></script>
 </head>
 <body>
@@ -22,7 +24,9 @@
 <main class="wrap">
   <div class="intro">
     <h1>Spectrum replay</h1>
-    <button id="events" aria-haspopup="dialog"><span data-icon="list"></span>Events <b id="total"></b></button>
+    <div class="views">
+    <button id="occupancy" aria-haspopup="dialog"><span data-icon="bars"></span>Occupancy</button>
+    <button id="events" aria-haspopup="dialog"><span data-icon="list"></span>Events <b id="total"></b></button></div>
     <div class="meta"><span>902–910 MHz</span><span>12.5 kHz bins</span><span>250 ms / frame</span></div>
   </div>
   <div class="layout">
@@ -81,6 +85,43 @@
   </div>
   <footer><span id="frame"></span><span>Simulated data only · No receiver connected</span></footer>
 </main>
+<dialog id="analysis" aria-labelledby="analysisTitle">
+  <div class="toolbar">
+    <h2 id="analysisTitle">Spectrum occupancy</h2>
+    <span class="unit">Synthetic replay</span>
+    <div class="spacer"></div>
+    <button id="closeAnalysis" class="plain" data-icon="close" aria-label="Close occupancy"></button>
+  </div>
+  <div class="analysisTools">
+    <label>Window<select id="interval">
+      <option value="all">Full replay</option>
+      <option value="0">0–30 s</option><option value="120">30–60 s</option>
+      <option value="240">60–90 s</option><option value="360">90–120 s</option>
+    </select></label>
+    <label>Threshold<select id="cutoff" aria-label="Occupancy threshold in relative dB"></select></label>
+    <div class="spacer"></div>
+    <button id="saveBins"><span data-icon="download"></span>Bins CSV</button>
+    <button id="saveTrace"><span data-icon="download"></span>History CSV</button>
+  </div>
+  <div class="stats">
+    <div>Selected bin<strong id="binFrequency"></strong><small id="binIndex"></small></div>
+    <div>Time occupied<strong id="duty"></strong><small id="hitCount"></small></div>
+    <div>Band occupancy<strong id="cellRate"></strong><small id="cellCount"></small></div>
+    <div>Coverage<strong id="coverage"></strong><small id="lost"></small></div>
+  </div>
+  <div class="chartTitle"><h3>Occupancy by frequency</h3><span>Select a bin</span></div>
+  <canvas id="distribution" role="slider" aria-label="Frequency bin" tabindex="0" aria-valuemin="0" aria-valuemax="639"></canvas>
+  <div class="chartTitle"><h3>Signal history <span>MHz</span></h3><span class="legend"><i></i>Occupied <i></i>Quiet <i></i>Gap</span></div>
+  <canvas id="map" role="img" aria-label="Frequency over elapsed time. Select a point or use the frequency and time controls."></canvas>
+  <div class="chartTitle"><h3>Bin power <span>relative dB</span></h3><span id="atTime"></span></div>
+  <canvas id="trace" role="slider" aria-label="Sample time" tabindex="0"></canvas>
+  <div class="analysisFoot">
+    <span id="sampleSummary" role="status"></span>
+    <div class="spacer"></div>
+    <button id="peak">Find peak</button>
+    <button id="inspect">View in replay</button>
+  </div>
+</dialog>
 <dialog id="catalog" aria-labelledby="eventTitle">
   <div class="toolbar"><h2 id="eventTitle">Detected events</h2><div class="spacer"></div>
     <button id="dismiss" class="plain" data-icon="close" aria-label="Close events"></button>
@@ -102,6 +143,9 @@
 <dialog id="help" aria-labelledby="guide-title">
   <div class="toolbar"><h2 id="guide-title">Replay guide</h2><div class="spacer"></div><button id="close" class="plain" data-icon="close" aria-label="Close"></button></div>
   <p>Explore a two-minute synthetic signal recording. No radio, network connection or real measurements are involved.</p>
+  <h3>Measure occupancy</h3>
+  <p>Occupancy shows the fraction of observed frames at or above the threshold for each frequency. The band figure counts occupied bin samples across the whole window. Missing frames reduce coverage and are excluded from both percentages. Events and occupancy share the same threshold.</p>
+  <p>The history map runs left to right in seconds from 12:00 UTC. Click it to select a frequency and time, or use arrow keys on the occupancy and bin power plots. Find peak locates the strongest observed sample in the selected bin. View in replay pins it.</p>
   <h3>Find an event</h3>
   <p>The detector groups adjacent bins at or above your chosen relative power threshold. A missing or quiet frame ends an event. Select a row to pause at the peak. Use Events CSV to save the list with UTC times and frequency bounds.</p>
   <h3>Read the plots</h3>

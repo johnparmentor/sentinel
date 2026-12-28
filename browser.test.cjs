@@ -48,6 +48,87 @@ for (const [file, width, height] of [
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       true,
     );
+    await click("occupancy");
+    assert.equal(await read("hitCount"), "132 / 477 frames");
+    assert.equal(await read("coverage"), "99.4%");
+    assert.equal(await read("duty"), "27.7%");
+    assert.equal(await read("cellRate"), "5.5%");
+    assert.equal(await read("binFrequency"), "905.1250 MHz");
+    assert.ok(await get("analysis").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const mapSize = await get("map").boundingBox();
+    // Click near the middle of the known gap at 37.375 seconds.
+    await get("map").click({ position: { x: 43 + ((mapSize.width - 53) * 37.375) / 120, y: 30 } });
+    assert.equal(await read("sampleSummary"), "Missing frame");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "occupancy");
+    await click("occupancy");
+    await click("peak");
+    assert.equal(await read("atTime"), "12:00:04.000 UTC");
+    await get("distribution").press("ArrowRight");
+    assert.equal(await read("binFrequency"), "905.1375 MHz");
+    await get("distribution").press("ArrowLeft");
+    await get("interval").selectOption("120");
+    assert.equal(await read("coverage"), "97.5%");
+    assert.equal(await read("hitCount"), "22 / 117 frames");
+    const csvRows = async (id) => {
+      const pending = page.waitForEvent("download", { timeout: 5000 });
+      await click(id);
+      return fs
+        .readFileSync(await (await pending).path(), "utf8")
+        .trim()
+        .split(/\r?\n/)
+        .slice(1)
+        .map((line) => line.split(","));
+    };
+    const bins = await csvRows("saveBins");
+    assert.equal(bins.length, 640);
+    const window = frames.slice(120, 240);
+    for (const [j, fields] of bins.entries()) {
+      const values = window.filter(Boolean).map((row) => row[j]);
+      const hits = values.filter((v) => v >= -65).length;
+      const peak = Math.max(...values);
+      const index = window.findIndex((row) => row?.[j] === peak);
+      assert.deepEqual(fields, [
+        "synthetic-v1",
+        "2026-01-01T12:00:30.000Z",
+        "2026-01-01T12:01:00.000Z",
+        "-65",
+        String(902000000 + 12500 * j),
+        "117",
+        "3",
+        String(hits),
+        String(hits / 117),
+        String(peak),
+        new Date(Date.UTC(2026, 0, 1, 12) + 250 * (120 + index)).toISOString(),
+      ]);
+    }
+    const samples = await csvRows("saveTrace");
+    assert.equal(samples.length, 120);
+    for (const [i, fields] of samples.entries()) {
+      const row = window[i];
+      assert.deepEqual(fields, [
+        "synthetic-v1",
+        String(120 + i),
+        new Date(Date.UTC(2026, 0, 1, 12) + 250 * (120 + i)).toISOString(),
+        "-65",
+        "905125000",
+        row ? String(row[250]) : "",
+        !row ? "missing" : row[250] >= -65 ? "occupied" : "quiet",
+        row ? String(row.filter((v) => v >= -65).length) : "",
+      ]);
+    }
+    await get("cutoff").selectOption("-30");
+    assert.equal(await read("duty"), "0.0%");
+    assert.equal(await read("cellRate"), "0.0%");
+    assert.equal(await read("total"), "0 ≥ -30 dB");
+    await get("cutoff").selectOption("-65");
+    await get("trace").press("Home");
+    for (const key of ["PageUp", "PageUp", "PageUp"]) await get("trace").press(key);
+    assert.equal(await read("sampleSummary"), "Missing frame");
+    await click("inspect");
+    assert.equal(await read("stamp"), "12:00:37.500 UTC");
+    assert.ok(await get("export").isDisabled());
+    await seek(326);
     await click("guide");
     assert.ok(await get("help").isVisible());
     await page.keyboard.press("Escape");
