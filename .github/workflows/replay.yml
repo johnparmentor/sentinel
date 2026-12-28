@@ -21,7 +21,10 @@ jobs:
       - name: Test synthetic observations and build offline dashboard
         run: |
           set -euo pipefail
-          python3 -ESBs -m unittest test_power test_listen test_health test_recovery test_monitor_analysis test_monitor test_recurrence test_investigate
+          python3 -ESBs -m unittest test_power test_listen test_health test_recovery test_monitor_analysis test_monitor test_recurrence test_investigate test_research
+          python3 -ESBs build_research.py
+          git diff --exit-code -- research-data.js
+          node --check research.js
           python3 -ISB build_monitor.py /dev/bus/usb/001/002
           sha256sum dist/monitor.pyz dist/investigate.pyz
           node --check investigate.js
@@ -36,6 +39,7 @@ jobs:
           set -euo pipefail
           timeout 45 google-chrome --headless --disable-background-networking --disable-gpu \
             --user-data-dir="$RUNNER_TEMP/profile" --dump-dom "file://$PWD/dist/SENTINEL.html" > "$RUNNER_TEMP/view"
+          grep -Fq 'aria-live="polite">Sudden burst</h2>' "$RUNNER_TEMP/view"
           grep -Fq '<b id="total">15</b>' "$RUNNER_TEMP/view"
           grep -Fq '<strong id="frequency">905.1250</strong>' "$RUNNER_TEMP/view"
           grep -Fq '12:01:21.500 UTC</span>' "$RUNNER_TEMP/view"

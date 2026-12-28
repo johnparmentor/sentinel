@@ -14,6 +14,12 @@
 
 With a [provisioned monitor](docs/monitor.md), run `python -ESBs listen.py user@host --monitor`. The Pi checks each closed minute against the previous 24 hours, even with the viewer closed. Inspect hourly report coverage and candidate counts over seven days. Save an interesting minute for offline analysis. The public simulation and portable HTML never connect to a receiver.
 
+## Try the research dashboard
+
+Open [the public study](https://johnparmentor.com/sentinel) or choose **Signal research** in the portable viewer. Compare an 18 dB burst with a louder steady carrier. Select **Regular pulses**, then **Interrupted pattern** to see how a missing minute changes the conclusion. Move the slider to 12:25 UTC or export the synthetic CSV. The separate replay shows a different two-minute dataset.
+
+The study runs a generated hour of 256-bin readings through the same minute summaries, baseline detector and recurrence analysis used by the private monitor. Only four synthetic traces and their statistics go into the browser. Rebuild with `python -ESBs build_research.py` and check with `python -ESBs -m unittest test_research`. No receiver or existing archive is required.
+
 ## Investigate a signal
 
 In the private viewer select **Analyze archive**. Choose an hour, a day or a week and inspect ranked changes, returning activity or regularly spaced starts. Select any bin to see its timeline. Step through changes and save a recent minute to replay offline. [Interpret the evidence and install the reader](docs/investigation.md).

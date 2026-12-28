@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>SENTINEL · Spectrum replay</title>
+  <title>SENTINEL · Spectrum research</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="recording.js"></script>
@@ -16,8 +16,49 @@
   <script defer src="comparison.js"></script>
   <script defer src="history.js"></script>
   <script defer src="dashboard.js"></script>
+  <script defer src="research-data.js"></script>
+  <script defer src="research.js"></script>
 </head>
 <body>
+<div id="research" hidden>
+<header><div class="wrap bar">
+  <div class="brand"><img src="mark.svg" alt="" width="35" height="35">SENTINEL</div>
+  <div class="spacer"></div>
+  <button id="toReplay">Open replay →</button>
+</div></header>
+<main class="wrap lab">
+  <div class="lab-kicker">Synthetic study <span>01 Jan 2026 · 12:00–13:00 UTC</span></div>
+  <div role="heading" aria-level="1" id="studyTitle" tabindex="-1">Which signals changed?</div>
+  <p>Explore an hour of simulated radio activity. Select a frequency to see why it stood out or blended into the baseline.</p>
+  <div class="bench">
+    <section class="panel tracks" aria-label="Four synthetic frequencies">
+      <div class="lab-head"><h2>Activity by minute</h2><span>98–100 MHz</span></div>
+      <div id="studies"></div>
+      <div class="lab-key"><span>Active</span><span>Below threshold</span><span>Missing</span></div>
+    </section>
+    <section class="panel caseDetail" aria-labelledby="caseTitle">
+      <div class="lab-head"><span id="caseRank"></span><span id="caseFreq"></span></div>
+      <h2 id="caseTitle" aria-live="polite"></h2>
+      <p id="caseNote"></p>
+      <dl id="facts"></dl>
+      <button id="caseNext">Next example →</button>
+    </section>
+  </div>
+  <section class="panel evidence">
+    <div class="lab-head"><h2>Minute evidence</h2><button id="caseExport">Export CSV</button></div>
+    <div id="chartLabel">Power above band median · Dashed line at 6 dB</div>
+    <canvas id="casePlot" aria-label="Power by minute. Use the slider to inspect each value."></canvas>
+    <input id="caseTime" type="range" min="0" max="59" step="1" aria-label="Minute of the synthetic hour">
+    <div id="caseReadout" aria-live="polite"></div>
+  </section>
+  <details><summary>How does SENTINEL decide?</summary>
+    <p>Each second, subtract the median across the band. For each minute, take the strongest pair of consecutive readings using the lower value. A minute needs 48 usable seconds. Mint marks peaks at least 6 dB above the band median.</p>
+    <p>The detector compares a peak with at least five prior usable minutes. A change needs a rise of at least 6 dB and six scaled median absolute deviations, plus 1 dB of raw power support. Rank follows the largest qualifying rise in each peak bin. Ties favor more baseline minutes, then a later peak and a lower bin number.</p>
+    <p>A regular pattern requires four equally spaced starts after observed quiet. Missing data breaks the sequence. These examples use the private monitor’s analysis code on generated inputs. They cannot identify a transmitter.</p>
+  </details>
+  <p>For a different view, open the separate two-minute replay to investigate a drifting tone in the waterfall.</p>
+</main>
+</div>
 <div id="viewer">
 <header><div class="wrap bar">
   <div class="brand"><img src="mark.svg" alt="" width="35" height="35">SENTINEL</div>
@@ -28,6 +69,7 @@
 </div></header>
 <main class="wrap">
   <div class="recording">
+    <button id="toResearch">Signal research →</button>
     <input id="file" multiple type="file" accept=".json,application/json" hidden>
     <button id="compare" aria-haspopup="dialog">Compare</button>
     <button id="find" aria-haspopup="dialog">Anomalies</button>

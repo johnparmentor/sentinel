@@ -454,6 +454,7 @@ function mount(input, switchTo) {
   }
 
   function render() {
+    if ($("viewer").hidden) return;
     const i = state.frame,
       row = frames[i],
       s = signals[state.track];
@@ -594,6 +595,7 @@ function mount(input, switchTo) {
   }
   document.onkeydown = (e) => {
     if (
+      $("viewer").hidden ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||
