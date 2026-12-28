@@ -1,0 +1,45 @@
+[Unit]
+Description=SENTINEL private spectrum monitor
+After=systemd-udev-trigger.service time-sync.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=sentinel-spectrum
+Group=sentinel-spectrum
+UMask=0077
+StateDirectory=sentinel-monitor
+StateDirectoryMode=0700
+RuntimeDirectory=sentinel-monitor
+RuntimeDirectoryMode=0700
+Environment=TZ=UTC LC_ALL=C
+ExecStartPre=/usr/bin/test -c @DEVICE@
+ExecStartPre=/bin/sh -ec 'test "$(lsusb -d 0bda:2838 | wc -l)" = 1; udevadm info -q property -n @DEVICE@ | grep -Fxq SYSTEMD_ALIAS=/dev/sentinel-spectrum-receiver'
+ExecStart=/usr/bin/flock -snF /opt/sentinel/.spectrum.guard /usr/bin/flock -xnF /run/lock/sentinel-rtl-sdr.lock /usr/bin/python3 -ISB /usr/local/lib/sentinel-monitor/monitor.pyz run @DEVICE@
+Restart=on-failure
+RestartSec=60s
+TimeoutStopSec=6
+KillMode=control-group
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+InaccessiblePaths=-/var/lib/sentinel-spectrum -/etc/sentinel-spectrum -/var/lib/sentinel
+DevicePolicy=closed
+DeviceAllow=@DEVICE@ rw
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+TasksMax=16
+MemoryMax=192M
+CPUQuota=80%
+Nice=5
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

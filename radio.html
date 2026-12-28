@@ -16,6 +16,15 @@
 <div class="title"><h1>Broadcast FM</h1><span>98–100 MHz · 256 bins · 1 s</span>
 <button id="save" disabled>Save recording</button><button id="export" disabled>Export session CSV</button></div>
 <p id="warning" role="alert"></p>
+<section id="archive" hidden>
+<div class="title"><h2>Historical baseline</h2><span id="readiness"></span><button id="hourly">Hourly CSV</button></div>
+<p id="historySummary"></p>
+<canvas id="hours" aria-label="Hourly report coverage and detected changes across the past seven days"></canvas>
+<div class="title"><h2>Recent changes</h2><button id="changeCSV">Changes CSV</button></div>
+<div id="changes"></div>
+<div class="title"><label>Replay minute (UTC) <input id="minute" required type="datetime-local"></label><button id="getMinute">Save minute</button><span role="status" id="retrieval"></span></div>
+<p>Open the downloaded JSON in the offline dashboard. Rolling archive · 24 h of power readings, seven days of summaries, newest 100 candidates shown. Changes are research leads, not confirmed transmitters.</p>
+</section>
 <section class="stats">
 <div>Frequency <b id="freq">—</b></div><div>Relative power <b id="power">—</b></div>
 <div>Bin occupancy <b id="occ">—</b></div><div>Bin coverage <b id="coverage">—</b></div>
@@ -32,5 +41,5 @@
 <p>Save a recording to reopen it in the offline SENTINEL dashboard. Keep the JSON file private.</p>
 <p id="saveStatus" role="status"></p>
 <p>Select a frequency above to measure how often it reaches the threshold across the session. Missing samples are excluded. Coverage spans the first through last reports.</p>
-<p>Receive only · Automatic gain · Uncalibrated relative dB · UTC report times. Closing this tab does not stop the timed capture.</p>
+<p id="modeInfo">Receive only · Automatic gain · Uncalibrated relative dB · UTC report times. Closing this tab does not stop the timed capture.</p>
 </main></body></html>

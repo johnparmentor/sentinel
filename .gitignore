@@ -3,3 +3,6 @@ node_modules/
 *.log
 __pycache__/
 *.csv
+*.sqlite3*
+sentinel-minute-*.json
+sentinel-[0-9]*.json
