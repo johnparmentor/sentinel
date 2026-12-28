@@ -1,5 +1,7 @@
 # SENTINEL
 
+**Which frequencies changed unexpectedly?** SENTINEL compares a short spectrum recording with its own history. Use the [public simulation](https://johnparmentor.com/sentinel) or inspect a private recording offline.
+
 [Roadmap to 1.0](ROADMAP.md) · [Private radio setup](docs/receiver.md)
 
 **Private receiver** — Run `python -ESBs listen.py user@host` with a provisioned receiver to follow real 98–100 MHz power, inspect a waterfall, measure bin occupancy and export a bounded session. The viewer stays on the local computer.
@@ -8,12 +10,20 @@
 
 ![SENTINEL paused on a wide burst and a drifting tone](docs/dashboard.png)
 
+## Investigate a change
+
+Open **Anomalies** and select the strongest candidate to pause at its peak. The small plot shows positive rises above that bin’s median. Mint marks the event, white its peak and amber a gap. Use **Occupancy** to see what happened before and after. **Candidates CSV** includes the full ranked list, including entries beyond the first 100 shown.
+
+**Events** finds power above an absolute threshold on the recording's relative scale. **Anomalies** asks whether a reading is unusually high for that bin. A steady carrier can be an event throughout the recording without being anomalous. A weaker burst can stand out against a quiet baseline.
+
+For each bin with at least eight observations, the baseline is the session median. The required rise is the larger of your selected minimum (default 6 dB) and six times 1.4826 times the median absolute deviation. Missing readings never count. Adjacent hits are grouped using the Events rules and ranked by the greatest rise in dB. This is a screening heuristic, with no probability or transmitter identity attached. Automatic gain changes, interference and receiver artifacts can all produce candidates. Persistent signals may blend into the baseline. No comparison is made across files.
+
 ## Replay a private recording
 
 1. In the [local receiver viewer](docs/receiver.md), choose **Save recording** after capture ends. Saving earlier takes a partial snapshot. Keep the resulting JSON private.
 2. Open the portable **SENTINEL.html** or local **index.html** and choose **Open recording**. No receiver, network or upload is required for replay. The public portfolio demo continues to use synthetic data.
 3. Select a frequency in the 98–100 MHz spectrum. Use **Occupancy** for the entire recording or a 30-second window, including a shorter final window. **Find peak** selects the earliest maximum. **View in replay** jumps there. **Events** lists intervals at the shared threshold, initially 6 relative dB for recordings.
-4. **Back to demo** resets playback and thresholds. CSV exports use the source label `rtl_power-v1` for recordings. Keep the original JSON for settings and warnings. CSV files are analysis outputs and cannot be reopened as sessions.
+4. **Back to demo** resets playback and thresholds. CSV exports use the source label `rtl_power-v2` (or `rtl_power-v1` for earlier files) for recordings. Keep the original JSON for settings and warnings. CSV files are analysis outputs and cannot be reopened as sessions.
 
 Recorded levels depend on automatic gain and are uncalibrated. Frequency accuracy is unverified if the receiver reports a PLL warning. The relative scales of the demo and receiver are independent. [Recording format and limits](docs/receiver.md#recording-format)
 
@@ -63,7 +73,7 @@ Power values are uncalibrated relative dB. Track labels describe generated featu
 The runtime uses plain JavaScript and Canvas. The generator in `replay.js` is independent of the presentation in `dashboard.js`. The generator and portable build use Node.js built-ins only.
 
 ```sh
-node --test recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
+node --test anomalies.test.cjs recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
 node pack.cjs
 ```
 
@@ -73,7 +83,7 @@ For optional browser regression tests, provide `playwright-core` in the developm
 
 ## Scope
 
-The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
+The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen test_health test_recovery` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
 
 ## License
 

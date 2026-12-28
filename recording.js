@@ -89,12 +89,39 @@
     }
   }
 
+  function describe(data) {
+    return data.warnings.map((w) => {
+      if (!w.startsWith("Tuner reported")) return w;
+      if (data.phase === "startup")
+        return "PLL warning before first report. Absolute frequency unverified.";
+      if (data.phase === "running")
+        return "PLL warning during reception. Treat this capture as suspect.";
+      return w;
+    });
+  }
+
+  function validatePhase(data) {
+    if (
+      !["none", "startup", "running"].includes(data.phase) ||
+      (data.phase !== "none") !== data.warnings.some((w) => w.startsWith("Tuner reported")) ||
+      (data.state === "Capture ended" &&
+        (data.phase === "running" ||
+          data.warnings.some((w) => w.startsWith("Receiver diagnostic"))))
+    ) {
+      throw new TypeError("Inconsistent receiver diagnostics");
+    }
+  }
+
   function encode(data, seconds) {
-    if (!hasKeys(data, SNAPSHOT_KEYS)) throw new TypeError("Invalid capture snapshot");
+    const timed = data && Object.hasOwn(data, "phase");
+    if (!hasKeys(data, timed ? [...SNAPSHOT_KEYS, "phase"] : SNAPSHOT_KEYS))
+      throw new TypeError("Invalid capture snapshot");
     validate(data, seconds);
+    if (timed) validatePhase(data);
     const { state, start, rows, warnings, age } = data;
     const header = JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: timed ? 2 : 1,
+      phase: data.phase,
       source: "rtl_power",
       settings: SETTINGS,
       seconds,
@@ -153,9 +180,10 @@
     }
     const data = JSON.parse(text);
     const keys = Object.keys(SETTINGS);
+    const timed = data?.schemaVersion === 2;
     if (
-      !hasKeys(data, RECORD_KEYS) ||
-      data.schemaVersion !== 1 ||
+      !hasKeys(data, timed ? [...RECORD_KEYS, "phase"] : RECORD_KEYS) ||
+      (!timed && data.schemaVersion !== 1) ||
       data.source !== "rtl_power" ||
       !hasKeys(data.settings, keys) ||
       !keys.every((key) => data.settings[key] === SETTINGS[key])
@@ -164,8 +192,10 @@
     }
     validate(data, data.seconds);
     rejectDuplicateKeys(text);
+    if (timed) validatePhase(data);
     // Age describes only the original viewer snapshot, not the imported file.
     return {
+      ...(timed ? { phase: data.phase } : {}),
       frames: data.rows,
       signals: [],
       startMs: data.start * 1000,
@@ -178,7 +208,7 @@
     };
   }
 
-  const SentinelRecording = { encode, decode };
+  const SentinelRecording = { encode, decode, describe };
   globalThis.SentinelRecording = SentinelRecording;
   if (typeof module === "object" && module && module.exports) module.exports = SentinelRecording;
 })();

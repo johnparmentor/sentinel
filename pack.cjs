@@ -7,7 +7,7 @@ const { createHash } = require("node:crypto");
 const read = (name) => fs.readFileSync(path.join(__dirname, name), "utf8").replace(/\r\n/g, "\n");
 const hash = (text) => "'sha256-" + createHash("sha256").update(text).digest("base64") + "'";
 const css = read("style.css");
-const js = ["recording.js", "replay.js", "events.js", "occupancy.js", "history.js", "dashboard.js"]
+const js = ["recording.js", "replay.js", "events.js", "anomalies.js", "occupancy.js", "history.js", "dashboard.js"]
   .map(read)
   .join("\n");
 const logo = "data:image/svg+xml;base64," + Buffer.from(read("mark.svg")).toString("base64");
@@ -22,7 +22,7 @@ const html = read("index.html")
   .replace("script-src 'self'", "script-src " + hash(js))
   .replace('<link rel="stylesheet" href="style.css">', () => "<style>" + css + "</style>")
   .replace(
-    /  <script defer src="(recording|replay|events|occupancy|history|dashboard)\.js"><\/script>\n/g,
+    /  <script defer src="(recording|replay|events|anomalies|occupancy|history|dashboard)\.js"><\/script>\n/g,
     "",
   )
   .replace("</body>", () => "<script>" + js + "</script></body>");

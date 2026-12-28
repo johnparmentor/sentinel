@@ -64,7 +64,7 @@ function draw(el, history, low, high, level) {
 
 function render() {
   const rows = data.rows, n = rows.length;
-  $("warning").textContent = data.warnings.join(" ");
+  $("warning").textContent = [data.detail, data.recovery, ...SentinelRecording.describe(data)].filter(Boolean).join(" ");
   if (!n) return;
   if (follow) frame = n-1;
   $("time").max = n-1;
@@ -125,7 +125,7 @@ $("export").onclick = () => {
 };
 $("save").onclick = () => {
   try {
-    const { seconds, ...snapshot } = data;
+    const { seconds, detail, recovery, ...snapshot } = data;
     const json = SentinelRecording.encode(snapshot, seconds);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([json], {type:"application/json"}));
@@ -144,7 +144,7 @@ async function poll() {
     data = await res.json();
     $("status").textContent = data.state;
     render();
-    if (data.state.startsWith("Capture")) return;
+    if (data.state.startsWith("Capture") && !data.recovery.endsWith("…")) return;
   } catch {
     $("status").textContent = "Disconnected";
   }

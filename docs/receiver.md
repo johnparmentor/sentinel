@@ -15,11 +15,21 @@ The host must have one matching RTL2838, a dedicated sentinel-spectrum user, a u
 
 ## Stop and recovery
 
-The browser has no receiver control endpoint. Closing a tab, Ctrl+C or losing SSH may leave the remote job running until its 130-second runtime limit plus shutdown grace. The local viewer closes 15 minutes after acquisition or on Ctrl+C. Before another attempt, check `systemctl is-active sentinel-listen sentinel-spectrum` and `lslocks` on the host. Wait for both units to be inactive and the receiver lease to be free. Never delete a lock, force a reset or stop another owner. Check the host identity, user, device rule and SSH agent if capture fails. No automatic retries.
+Run `python -ESBs listen.py user@host --check` to test availability without tuning. Idle means the receiver matched the device rule, the units were inactive and both locks were available at that moment. Starting a session checks again and acquires the real locks.
+
+Press Ctrl+C in the terminal during acquisition to interrupt local collection. Keep the window open to save any valid partial results. The viewer stays available for 15 minutes after recovery. A second interrupt closes it. Closing the browser alone does not stop acquisition.
+
+The Pi enforces the requested seconds plus eight seconds of runtime and four seconds of shutdown grace. Interrupting SSH does not prove the remote process stopped. After an interruption the client checks for release every three seconds while busy, for up to the requested duration plus 15 seconds and a final SSH timeout. A connection failure leaves state unknown. Restore access and use --check before starting another capture. The client never deletes locks, stops another owner or automatically restarts acquisition.
+
+## What the PLL warning means
+
+The stream carries diagnostics in order with line-buffered reports. A PLL warning before the first valid report stays visible as a startup warning. A later PLL warning or detected sample loss stops acceptance of further reports and marks the capture incomplete. A startup warning alone does not establish frequency error or successful lock.
+
+On the tested receiver, setting a 2 MHz sample rate before selecting the 99 MHz center produced a PLL diagnostic. A controlled test that selected the center first avoided it. The application keeps the packaged rtl_power utility unchanged. Two comparisons with a 250 kHz tuning offset found the expected 32-bin shift and a return to zero offset. This checks relative response. Absolute accuracy remains unverified without an independent reference. No correction was applied.
 
 ## Recording format
 
-**Save recording** takes the latest displayed snapshot. The version 1 JSON records the rtl_power source, fixed tuning and gain settings, requested seconds, first UTC report time in Unix seconds, snapshot age, reported capture state, diagnostic warnings and time-ordered rows. A row contains 256 relative power values. A null row means a missing second. A null value means one missing bin. The duplicate tail from the receiver is discarded before export.
+**Save recording** takes the latest displayed snapshot. The version 2 JSON also stores PLL timing (none, startup or running). Older version 1 files still open with unknown timing. The JSON records the rtl_power source, fixed tuning and gain settings, requested seconds, first UTC report time in Unix seconds, snapshot age, reported capture state, diagnostic warnings and time-ordered rows. A row contains 256 relative power values. A null row means a missing second. A null value means one missing bin. The duplicate tail from the receiver is discarded before export.
 
 The offline importer accepts ASCII JSON up to 1 MiB, 1–125 slots, UTC years 2000–2099, finite levels from −300 to 300 and the exact settings in recording.js. It rejects unsupported fields, repeated keys, impossible dimensions, missing boundary rows and completed sessions with absent reports or fewer slots than requested. A failed import leaves the current replay intact.
 

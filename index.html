@@ -10,6 +10,7 @@
   <script defer src="recording.js"></script>
   <script defer src="replay.js"></script>
   <script defer src="events.js"></script>
+  <script defer src="anomalies.js"></script>
   <script defer src="occupancy.js"></script>
   <script defer src="history.js"></script>
   <script defer src="dashboard.js"></script>
@@ -26,6 +27,7 @@
 <main class="wrap">
   <div class="recording">
     <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="find" aria-haspopup="dialog">Anomalies</button>
     <button id="load">Open recording</button>
     <button id="demo" hidden>Back to demo</button>
     <span id="origin">Private JSON · Up to 1 MiB · Opens locally</span>
@@ -130,6 +132,20 @@
     <button id="peak">Find peak</button>
     <button id="inspect">View in replay</button>
   </div>
+</dialog>
+<dialog id="findings" aria-labelledby="findTitle">
+  <div class="toolbar"><h2 id="findTitle">Unusual power rises</h2>
+    <div class="spacer"></div><button id="dismissFind" class="plain" data-icon="close" aria-label="Close anomalies"></button>
+  </div>
+  <p>Compare each frequency with its own median across this session. A rise must also clear six times the scaled median absolute deviation. Steady signals become part of the baseline.</p>
+  <div class="filters">
+    <label>Minimum rise<select id="rise"><option>1</option><option>3</option><option selected>6</option><option>10</option><option>20</option></select> dB</label>
+    <button id="exportFind">Candidates CSV</button>
+  </div>
+  <p id="findQuality"></p>
+  <p id="findSummary" role="status"></p>
+  <div id="findList"></div>
+  <p>Select a candidate to pause at its peak. Use Occupancy for the surrounding history. Gain changes and interference can also cause rises. Candidates do not identify transmitters.</p>
 </dialog>
 <dialog id="catalog" aria-labelledby="eventTitle">
   <div class="toolbar"><h2 id="eventTitle">Detected events</h2><div class="spacer"></div>

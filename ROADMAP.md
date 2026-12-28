@@ -12,6 +12,12 @@ The first stable release answers a narrow question. **When did power rise in a f
 | 0.5 · Reliability | Exercise an unavailable device, busy lease, refused SSH, delayed reports, malformed output, disconnect and cancellation. Verify automatic timeout, release of the device and clean next run. Distinguish startup tuning warnings from running loss of lock. Check the frequency axis against a known reference before claiming tuning accuracy. |
 | 1.0 release candidate | Repeat three full two-minute sessions on the target, including one after an interrupted run. Compare independent calculations with exported results. Document prerequisites, clean setup, troubleshooting, recovery and privacy. Run offline tests and hosted x64 and ARM64 checks from the release revision. |
 
+## Research and receiver verification
+
+The 0.5 preview adds ranked, within-session power rises and links each candidate to its underlying measurement. Check a steady carrier, a weaker burst, missing samples and a quiet recording independently. A candidate is a lead to investigate. Comparing different sessions and finding long-term schedule changes are future research work.
+
+The target refused a competing session, preserved partial readings after interruption and recovered after an enforced timeout. Missing hardware, refusal, delayed data and malformed reports also have isolated tests. Relative tuning tracked the expected offset. Keep the axis labeled unverified until an independent reference is available. Absolute calibration is outside the current release scope.
+
 ## Private history verification
 
 The first end-to-end trial reopened a 35-report capture offline. Its 8,960 power values matched the receiver snapshot. The bin counts, occupancy, peak times and trace exports matched independent calculations across the full session, the first 30 seconds and the final five seconds. The capture carried a PLL warning. These checks establish replay fidelity only. The reliability and release-candidate trials remain open.

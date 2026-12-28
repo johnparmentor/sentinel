@@ -17,7 +17,7 @@ function mount(input, switchTo) {
   const $ = (id) => document.getElementById(id);
   const { frames, signals, startMs, stepMs, lowHz, binHz } = input;
   const measured = Object.hasOwn(input, "warnings");
-  const source = measured ? "rtl_power-v1" : "synthetic-v1";
+  const source = measured ? (input.phase ? "rtl_power-v2" : "rtl_power-v1") : "synthetic-v1";
   const prefix = measured ? "sentinel-radio-" : "sentinel-synthetic-";
   const count = frames.length,
     bins = frames[0].length,
@@ -33,7 +33,10 @@ function mount(input, switchTo) {
     $("demo").hidden = false;
     $("demo").onclick = () => switchTo(Replay.generate());
     const partial = input.state === "Capture ended" ? "Recorded session" : "Partial recording";
-    $("origin").textContent = [partial + " · " + input.state, ...input.warnings].join(" · ");
+    $("origin").textContent = [
+      partial + " · " + input.state,
+      ...SentinelRecording.describe(input),
+    ].join(" · ");
     query(".mode").textContent = "Radio replay";
     query("h1").textContent = "Radio replay";
     query("#analysis .unit").textContent = "Recorded";
@@ -74,7 +77,7 @@ function mount(input, switchTo) {
         " s requested",
       "RTL-SDR · Automatic gain · Relative dB",
       "Select a frequency, then open Occupancy to see its history. Amber marks missing samples.",
-      ...input.warnings,
+      ...SentinelRecording.describe(input),
     ]) {
       const p = document.createElement("p");
       p.textContent = info;
@@ -87,29 +90,31 @@ function mount(input, switchTo) {
       "This file is a local replay. Use Space to play, click the waterfall to seek, or use arrow keys on a plot. Peak hold follows the playback position. Occupancy and Events share a threshold. Coverage counts valid samples of the selected frequency between the first and last reports. Missing samples are excluded. No receiver is connected.";
     help.append(note);
   }
-  $("load").onclick = () => {
-    pause();
-    $("file").click();
-  };
-  $("file").onchange = async () => {
-    const file = $("file").files[0];
-    if (!file) return;
-    $("file").value = "";
-    $("load").disabled = true;
-    $("demo").disabled = true;
-    let decoded;
-    try {
-      if (file.size > 1048576) throw Error();
-      decoded = SentinelRecording.decode(await file.text());
-    } catch {
-      $("fileError").textContent =
-        "Could not open file. Use a SENTINEL recording JSON up to 1 MiB.";
-      $("load").disabled = false;
-      $("demo").disabled = false;
-      return;
-    }
-    switchTo(decoded);
-  };
+  if ($("load")) {
+    $("load").onclick = () => {
+      pause();
+      $("file").click();
+    };
+    $("file").onchange = async () => {
+      const file = $("file").files[0];
+      if (!file) return;
+      $("file").value = "";
+      $("load").disabled = true;
+      $("demo").disabled = true;
+      let decoded;
+      try {
+        if (file.size > 1048576) throw Error();
+        decoded = SentinelRecording.decode(await file.text());
+      } catch {
+        $("fileError").textContent =
+          "Could not open file. Use a SENTINEL recording JSON up to 1 MiB.";
+        $("load").disabled = false;
+        $("demo").disabled = false;
+        return;
+      }
+      switchTo(decoded);
+    };
+  }
   const colors = ["#74ebd5", "#ffbe72", "#b69aff", "#78bcff"];
   const labels = ["Steady carrier", "Wide burst", "Drifting tone", "Periodic beacon"];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
@@ -573,6 +578,7 @@ function mount(input, switchTo) {
       $("help").open ||
       $("catalog").open ||
       $("analysis").open ||
+      $("findings").open ||
       e.target.matches("input,select")
     )
       return;
@@ -614,6 +620,114 @@ function mount(input, switchTo) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  let candidates = [];
+  function showCandidates() {
+    $("findQuality").textContent = measured
+      ? [input.state, "Absolute frequency unverified", ...SentinelRecording.describe(input)].join(
+          " · ",
+        )
+      : "Synthetic replay · Simulated signals";
+    const report = SentinelAnomalies.analyze(frames, Number($("rise").value));
+    candidates = report.events;
+    $("exportFind").disabled = !candidates.length;
+    $("findSummary").textContent = !report.eligibleBins
+      ? "Need at least eight observed samples in a frequency bin."
+      : candidates.length +
+        " candidates · " +
+        report.eligibleBins +
+        " eligible bins · " +
+        (candidates.length > 100
+          ? "Top 100 shown. CSV includes all."
+          : "Ranked by rise over median.");
+    const list = $("findList");
+    list.replaceChildren();
+    for (const item of candidates.slice(0, 100)) {
+      const button = document.createElement("button");
+      const reading = document.createElement("strong");
+      reading.textContent = "+" + item.riseDb.toFixed(2) + " dB";
+      const summary = document.createElement("span");
+      summary.textContent =
+        mhz(item.peakBin) +
+        " MHz · " +
+        utc(item.peakFrame).slice(11, 23) +
+        " UTC · " +
+        seconds(item) +
+        " s";
+      const details = document.createElement("small");
+      details.textContent =
+        "Median " +
+        item.baselineDb.toFixed(2) +
+        " → peak " +
+        item.peakDb.toFixed(2) +
+        " dB · Required rise " +
+        item.requiredDb.toFixed(2) +
+        " dB · " +
+        item.observations +
+        " samples";
+      const plot = document.createElement("canvas");
+      plot.width = count;
+      plot.height = 42;
+      plot.setAttribute("aria-hidden", "true");
+      const c = plot.getContext("2d");
+      const values = frames.map((row) => row?.[item.peakBin]);
+      const high = Math.max(...values.filter(Number.isFinite));
+      values.forEach((value, i) => {
+        if (value == null) {
+          c.fillStyle = "#ffc46b";
+          c.fillRect(i, 0, 1, 42);
+          return;
+        }
+        const h = Math.max(2, (40 * (value - item.baselineDb)) / (high - item.baselineDb));
+        c.fillStyle =
+          i === item.peakFrame ? "#fff" : i >= item.start && i < item.end ? "#69efd2" : "#496985";
+        c.fillRect(i, 42 - h, 1, h);
+      });
+      button.append(reading, summary, details, plot);
+      button.onclick = () => {
+        $("findings").close();
+        state.track = -1;
+        state.bin = item.peakBin;
+        seek(item.peakFrame);
+        $("spectrum").focus();
+      };
+      list.append(button);
+    }
+    list.scrollTop = 0;
+  }
+  $("find").onclick = () => {
+    pause();
+    showCandidates();
+    $("findings").showModal();
+  };
+  $("rise").onchange = showCandidates;
+  $("dismissFind").onclick = () => $("findings").close();
+  $("exportFind").onclick = () => {
+    const lines = [
+      "source,start_utc,end_exclusive_utc,peak_utc,peak_hz,peak_relative_db,median_relative_db,rise_db,required_db,minimum_db,observations,low_hz,high_hz,capture_state,pll_phase,diagnostic_warning",
+    ];
+    for (const e of candidates)
+      lines.push(
+        [
+          source,
+          utc(e.start),
+          utc(e.end),
+          utc(e.peakFrame),
+          hz(e.peakBin),
+          e.peakDb,
+          e.baselineDb,
+          e.riseDb,
+          e.requiredDb,
+          $("rise").value,
+          e.observations,
+          hz(e.lowBin),
+          hz(e.highBin),
+          input.state ?? "synthetic",
+          input.phase ?? (measured ? "unknown" : "n/a"),
+          !!input.warnings?.length,
+        ].join(","),
+      );
+    download(lines, prefix + "anomalies.csv");
+  };
   let events = [];
   const seconds = (e) => (((e.end - e.start) * stepMs) / 1000).toFixed(2);
   function refreshEvents() {

@@ -11,20 +11,67 @@ import threading
 import time
 import webbrowser
 
+from health import Health
 from power import parse
 
-REMOTE = r"""set -eu
-test "$(systemctl show sentinel-spectrum -p ActiveState --value)" = inactive
-test "$(lsusb -d 0bda:2838 | wc -l)" = 1
+# The check and the receiver both run admission. Only the latter takes a
+# long-lived exclusive lease. An idle result is a point-in-time observation.
+CHECK = r"""set -eu
+test "$(systemctl show sentinel-spectrum -p ActiveState --value)" = inactive || exit 71
+test "$(systemctl show sentinel-listen -p ActiveState --value)" = inactive || exit 71
+test "$(lsusb -d 0bda:2838 | wc -l)" = 1 || exit 72
 dev=$(lsusb -d 0bda:2838 | awk '{print "/dev/bus/usb/" $2 "/" substr($4,1,3)}')
-test -c "$dev"
-test "$(stat -c %G "$dev")" = sentinel-spectrum
-sudo -n systemd-run --expand-environment=no --quiet --pipe --wait --collect --unit=sentinel-listen --uid=sentinel-spectrum --setenv=TZ=UTC --setenv=LC_ALL=C -p PrivateNetwork=yes -p ProtectSystem=strict -p ProtectHome=yes -p NoNewPrivileges=yes -p CapabilityBoundingSet= -p MemoryMax=96M -p TasksMax=12 -p RuntimeMaxSec=130 -p TimeoutStopSec=4 -p DevicePolicy=closed -p "DeviceAllow=$dev rw" /usr/bin/flock -snF /opt/sentinel/.spectrum.guard /usr/bin/flock -xnF /run/lock/sentinel-rtl-sdr.lock /bin/sh -ec '
+test -c "$dev" && test "$(stat -c %G "$dev")" = sentinel-spectrum || exit 72
+udevadm info -q property -n "$dev" | grep -Fxq SYSTEMD_ALIAS=/dev/sentinel-spectrum-receiver || exit 72
+test -f /run/lock/sentinel-rtl-sdr.lock && test -f /opt/sentinel/.spectrum.guard || exit 73
+flock -snE 71 /opt/sentinel/.spectrum.guard flock -xnE 71 /run/lock/sentinel-rtl-sdr.lock true
+"""
+REMOTE = CHECK + r"""exec sudo -n systemd-run --expand-environment=no --quiet --pipe --wait --collect \
+    --unit=sentinel-listen --uid=sentinel-spectrum --setenv=TZ=UTC --setenv=LC_ALL=C \
+    -p PrivateNetwork=yes -p ProtectSystem=strict -p ProtectHome=yes -p NoNewPrivileges=yes \
+    -p CapabilityBoundingSet= -p MemoryMax=96M -p TasksMax=12 -p RuntimeMaxSec=RUNTIME_HERE \
+    -p TimeoutStopSec=4 -p DevicePolicy=closed -p "DeviceAllow=$dev rw" \
+    /usr/bin/flock -snFE 71 /opt/sentinel/.spectrum.guard \
+    /usr/bin/flock -xnFE 71 /run/lock/sentinel-rtl-sdr.lock /bin/sh -ec '
     test "$(stat -c %G "$1")" = sentinel-spectrum
     udevadm info -q property -n "$1" | grep -Fxq SYSTEMD_ALIAS=/dev/sentinel-spectrum-receiver
-    exec /usr/bin/rtl_power -f 98000000:100000000:8000 -i 1 -e SECONDS_HERE -
+    exec /usr/bin/stdbuf -oL -eL /usr/bin/rtl_power -f 98000000:100000000:8000 -i 1 -e SECONDS_HERE - 2>&1
 ' listen "$dev"
 """
+
+BUSY = "Busy. Another operation holds the receiver or guard."
+READY = "Idle. Receiver present and leases available."
+UNKNOWN = "Receiver state unknown. Check SSH and host configuration before retrying."
+REFUSED = {71: BUSY, 72: "Receiver absent, ambiguous or unapproved.",
+           73: "Receiver guard unavailable.", 255: UNKNOWN}
+
+
+def recovery_needed(detail):
+    # SSH status 255 may mean the connection dropped after service admission.
+    return detail not in (BUSY, REFUSED[72], REFUSED[73])
+
+
+def ssh(host, command):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,180}", host):
+        raise ValueError("Invalid destination")
+    return ["ssh", "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
+            "-oForwardAgent=no", "-oClearAllForwardings=yes", "-oUpdateHostKeys=no",
+            "-oConnectTimeout=8", "-oServerAliveInterval=5", "-oServerAliveCountMax=2",
+            host, command]
+
+
+def check(host):
+    try:
+        result = subprocess.run(ssh(host, CHECK + "echo sentinel-idle"),
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=12)
+        if result.returncode == 0 and result.stdout.strip() == b"sentinel-idle":
+            return READY
+        return REFUSED.get(result.returncode, UNKNOWN)
+    except (OSError, subprocess.TimeoutExpired):
+        return UNKNOWN
+
+
 ASSETS = {"radio.html": "text/html", "radio.js": "text/javascript",
           "recording.js": "text/javascript", "radio.css": "text/css", "mark.svg": "image/svg+xml"}
 
@@ -33,18 +80,17 @@ class Session:
     def __init__(self):
         self.lock = threading.Lock()
         self.rows = []
-        self.warnings = set()
+        self.health = Health()
+        self.cancel = threading.Event()
+        self.detail = ""
+        self.recovery = ""
         self.state = "Connecting"
         self.last = 0
         self.first = None
 
     def diagnostic(self, line):
-        text = line.lower()
         with self.lock:
-            if "pll not locked" in text:
-                self.warnings.add("Tuner reported PLL unlock. Frequency accuracy unverified.")
-            elif any(word in text for word in ("lost", "error", "fail", "short read", "overrun")):
-                self.warnings.add("Receiver diagnostic. Treat this capture as suspect.")
+            self.health.diagnostic(line)
 
     def append(self, line):
         stamp, values = parse(line)
@@ -56,6 +102,7 @@ class Session:
                 raise ValueError("duplicate, reversed or out-of-range time")
             self.rows.extend([None] * (index - len(self.rows)))
             self.rows.append(values)
+            self.health.report()
             self.last = time.monotonic()
             self.state = "Receiving"
 
@@ -66,42 +113,89 @@ class Session:
             if state == "Receiving" and (age > 3 or abs(time.time() - self.first - len(self.rows) + 1) > 5):
                 state = "Stale or clock mismatch"
             return dict(state=state, start=self.first, rows=self.rows.copy(),
-                        warnings=sorted(self.warnings), age=age)
+                        warnings=sorted(self.health.warnings), age=age,
+                        phase=self.health.phase, detail=self.detail, recovery=self.recovery)
 
 
 def acquire(session, host, seconds):
-    cmd = ["ssh", "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
-           "-oForwardAgent=no", "-oClearAllForwardings=yes", "-oUpdateHostKeys=no",
-           "-oConnectTimeout=8", "-oServerAliveInterval=5", "-oServerAliveCountMax=2",
-           host, REMOTE.replace("SECONDS_HERE", str(seconds))]
+    if type(seconds) is not int or not 10 <= seconds <= 120:
+        raise ValueError("Expected 10 to 120 seconds")
+    remote = REMOTE.replace("SECONDS_HERE", str(seconds)).replace("RUNTIME_HERE", str(seconds + 8))
+    cmd = ssh(host, remote)
     result = "Capture failed or incomplete"
+    detail = "Unable to start SSH."
+    timeout = threading.Event()
+    done = threading.Event()
     try:
         with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE) as proc:
-            def diagnostics():
-                for line in proc.stderr:
-                    session.diagnostic(line.decode("ascii", "replace"))
-            reader = threading.Thread(target=diagnostics, daemon=True)
-            reader.start()
-            timer = threading.Timer(seconds + 25, proc.kill)
-            timer.start()
+                              stderr=subprocess.DEVNULL,
+                              creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)) as proc:
+            def watchdog():
+                deadline = time.monotonic() + seconds + 25
+                while not done.wait(0.1):
+                    if time.monotonic() >= deadline:
+                        timeout.set()
+                    if session.cancel.is_set() or timeout.is_set():
+                        proc.kill()
+                        return
+
+            monitor = threading.Thread(target=watchdog, daemon=True)
+            monitor.start()
             try:
+                detail = "Malformed receiver output. Partial data only."
+                # The remote producer merges diagnostics into its line-buffered
+                # stream. Local SSH stderr never enters the receiver data.
                 while line := proc.stdout.readline(8192):
                     if not line.endswith(b"\n"):
                         raise ValueError("truncated record")
-                    session.append(line.decode("ascii"))
-                if proc.wait() == 0 and len(session.rows) >= seconds and None not in session.rows:
+                    if re.match(rb"^\s*\d", line) and not re.match(rb"^\s*\d+: ", line):
+                        session.append(line.decode("ascii"))
+                    else:
+                        session.diagnostic(line.decode("ascii", "replace"))
+                        if session.health.fault:
+                            detail = "Receiver fault. Treat measurements as suspect."
+                            return
+                        if (b"," in line and not re.match(rb"^\s*\d+: ", line)
+                                and line.strip() != b"User cancel, exiting..."):
+                            raise ValueError("unrecognized receiver output")
+                code = proc.wait()
+                if session.cancel.is_set():
+                    detail = "Cancelled. Partial data only."
+                elif timeout.is_set():
+                    detail = "Receiver deadline exceeded."
+                elif code:
+                    detail = REFUSED.get(code, "Receiver stopped unexpectedly.")
+                elif len(session.rows) < seconds or None in session.rows:
+                    detail = "Missing or insufficient reports."
+                else:
                     result = "Capture ended"
+                    detail = "Reports complete. Absolute frequency unverified."
             finally:
-                timer.cancel()
+                done.set()
+                monitor.join(2)
                 if proc.poll() is None:
                     proc.kill()
-                reader.join(3)
     except (ValueError, OSError):
         pass
     finally:
         with session.lock:
             session.state = result
+            session.detail = detail
+            if result != "Capture ended" and recovery_needed(detail):
+                session.recovery = "Checking receiver release…"
+
+
+def recover(session, host, seconds):
+    """Poll only for release. Never start a second acquisition or stop another owner."""
+    end = time.monotonic() + seconds + 15
+    while True:
+        status = check(host)
+        with session.lock:
+            waiting = status == BUSY and time.monotonic() < end
+            session.recovery = "Waiting for receiver release…" if waiting else status
+        if not waiting:
+            return status
+        time.sleep(3)
 
 
 def viewer(session, seconds=60):
@@ -146,9 +240,14 @@ def main():
     parser.add_argument("host", type=str, help="Trusted OpenSSH destination")
     parser.add_argument("--seconds", type=int, default=60, choices=range(10, 121), metavar="10..120")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--check", action="store_true", help="Check receiver availability without tuning")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,180}", args.host):
         parser.error("Invalid destination")
+    if args.check:
+        status = check(args.host)
+        print(status)
+        return 0 if status == READY else 1
     session = Session()
     server, url = viewer(session, args.seconds)
     with server:
@@ -157,13 +256,24 @@ def main():
         if not args.no_browser:
             webbrowser.open(url)
         try:
-            acquire(session, args.host, args.seconds)
+            thread = threading.Thread(target=acquire, args=(session, args.host, args.seconds))
+            thread.start()
+            print("Ctrl+C interrupts capture and keeps partial results available.", flush=True)
+            try:
+                while thread.is_alive():
+                    thread.join(0.2)
+            except KeyboardInterrupt:
+                session.cancel.set()
+                thread.join()
+
             data = session.snapshot()
             missing = data["rows"].count(None)
             print(data["state"], len(data["rows"]) - missing, "reports,", missing, "gaps.",
                   *data["warnings"], flush=True)
-            if data["state"] != "Capture ended":
-                print("Verify the remote unit and receiver lease before retrying.", flush=True)
+            print(data["detail"], flush=True)
+            if data["state"] != "Capture ended" and recovery_needed(data["detail"]):
+                print("Checking receiver release without restarting.", flush=True)
+                print(recover(session, args.host, args.seconds), flush=True)
             print("Local history available for 15 minutes. Ctrl+C closes the viewer.", flush=True)
             time.sleep(900)
             return 0 if data["state"] == "Capture ended" else 1

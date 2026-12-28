@@ -272,6 +272,14 @@ for (const [file, width, height] of [
         el.onclick({ offsetX: x, offsetY: 45 });
       });
       assert.equal(await read("bin"), "128");
+      await click("find");
+      assert.equal(await get("rise").inputValue(), "6");
+      const findings = await csvRows("exportFind");
+      assert.equal(findings.length, 1);
+      assert.deepEqual(findings[0].slice(4, 11), ["99000000", "9", "2", "7", "6", "6", "30"]);
+      assert(await get("findings").evaluate((el) => el.scrollWidth <= el.clientWidth));
+      await page.locator("#findList button").first().click();
+      assert.equal(await get("seek").inputValue(), "30");
       await seek(1);
       assert.equal(await read("power"), "No data");
       const sample = await csvRows("export");
