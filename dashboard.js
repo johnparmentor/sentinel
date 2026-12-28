@@ -90,24 +90,46 @@ function mount(input, switchTo) {
       "This file is a local replay. Use Space to play, click the waterfall to seek, or use arrow keys on a plot. Peak hold follows the playback position. Occupancy and Events share a threshold. Coverage counts valid samples of the selected frequency between the first and last reports. Missing samples are excluded. No receiver is connected.";
     help.append(note);
   }
+  let selectPair = false;
   if ($("load")) {
+    if (measured && !input.baseline) {
+      $("compare").textContent = "Compare with…";
+      $("compare").onclick = () => {
+        pause();
+        selectPair = true;
+        $("file").click();
+      };
+    }
     $("load").onclick = () => {
       pause();
+      selectPair = false;
       $("file").click();
     };
     $("file").onchange = async () => {
-      const file = $("file").files[0];
-      if (!file) return;
+      const files = Array.from($("file").files);
+      if (!files.length) return;
       $("file").value = "";
+      $("fileError").textContent = "";
+      $("compare").disabled = true;
       $("load").disabled = true;
       $("demo").disabled = true;
       let decoded;
       try {
-        if (file.size > 1048576) throw Error();
-        decoded = SentinelRecording.decode(await file.text());
+        if (files.length > 2 || files.some((f) => f.size > 1048576)) throw Error();
+        const sessions = await Promise.all(
+          files.map(async (f) => SentinelRecording.decode(await f.text())),
+        );
+        if (selectPair && sessions.length === 1) sessions.push(input);
+        sessions.sort((a, b) => a.startMs - b.startMs);
+        decoded = sessions.at(-1);
+        if (sessions.length === 2) {
+          SentinelCompare.analyze(sessions[0], decoded);
+          decoded.baseline = sessions[0];
+        }
       } catch {
         $("fileError").textContent =
-          "Could not open file. Use a SENTINEL recording JSON up to 1 MiB.";
+          "Check the files. Use one or two SENTINEL recordings up to 1 MiB each. Pairs need separate times and shared bins.";
+        $("compare").disabled = false;
         $("load").disabled = false;
         $("demo").disabled = false;
         return;
@@ -579,6 +601,7 @@ function mount(input, switchTo) {
       $("catalog").open ||
       $("analysis").open ||
       $("findings").open ||
+      $("comparison").open ||
       e.target.matches("input,select")
     )
       return;
@@ -844,12 +867,30 @@ function mount(input, switchTo) {
       $("spectrum").focus();
     },
   });
+  const detachCompare = SentinelComparison.attach({
+    input,
+    measured,
+    surface,
+    text,
+    line,
+    hz,
+    mhz,
+    pause,
+    download,
+    inspect(frame, bin) {
+      state.track = -1;
+      state.bin = bin;
+      seek(frame);
+      $("spectrum").focus();
+    },
+  });
   const observer = new ResizeObserver(render);
   for (const el of [$("spectrum"), $("waterfall"), $("overview")]) observer.observe(el);
   render();
   return () => {
     pause();
     detach();
+    detachCompare();
     observer.disconnect();
   };
 }
