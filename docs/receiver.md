@@ -16,3 +16,11 @@ The host must have one matching RTL2838, a dedicated sentinel-spectrum user, a u
 ## Stop and recovery
 
 The browser has no receiver control endpoint. Closing a tab, Ctrl+C or losing SSH may leave the remote job running until its 130-second runtime limit plus shutdown grace. The local viewer closes 15 minutes after acquisition or on Ctrl+C. Before another attempt, check `systemctl is-active sentinel-listen sentinel-spectrum` and `lslocks` on the host. Wait for both units to be inactive and the receiver lease to be free. Never delete a lock, force a reset or stop another owner. Check the host identity, user, device rule and SSH agent if capture fails. No automatic retries.
+
+## Recording format
+
+**Save recording** takes the latest displayed snapshot. The version 1 JSON records the rtl_power source, fixed tuning and gain settings, requested seconds, first UTC report time in Unix seconds, snapshot age, reported capture state, diagnostic warnings and time-ordered rows. A row contains 256 relative power values. A null row means a missing second. A null value means one missing bin. The duplicate tail from the receiver is discarded before export.
+
+The offline importer accepts ASCII JSON up to 1 MiB, 1–125 slots, UTC years 2000–2099, finite levels from −300 to 300 and the exact settings in recording.js. It rejects unsupported fields, repeated keys, impossible dimensions, missing boundary rows and completed sessions with absent reports or fewer slots than requested. A failed import leaves the current replay intact.
+
+Time occupancy divides threshold hits by observed samples at the selected bin. Band occupancy divides occupied samples by all observed samples in the selected time range. Coverage is per bin. The timeline ends one interval after the last report, even if the session stopped early. No extrapolation is made to the requested duration. Every analysis export is private and can disclose local activity.

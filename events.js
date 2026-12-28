@@ -10,6 +10,10 @@
     let band = null;
     for (let bin = 0; bin < row.length; bin++) {
       const db = row[bin];
+      if (db === null) {
+        band = null;
+        continue;
+      }
       if (!Number.isFinite(db)) throw new TypeError("Expected finite relative dB samples");
       if (db < threshold) {
         band = null;
@@ -27,12 +31,12 @@
     return bands;
   }
 
-  // In-memory synthetic frames only. Match eligible bands in low-to-high order:
+  // Missing values break a band. Match eligible bands in low-to-high order:
   // at a split the leftmost eligible child inherits the event; at a merge the
   // leftmost eligible predecessor continues. A predecessor is used at most once.
   function detect(frames, threshold = -65) {
     if (!Array.isArray(frames) || frames.length > MAX_FRAMES) {
-      throw new TypeError("Expected at most 480 synthetic frames");
+      throw new TypeError("Expected at most 480 frames");
     }
     if (!Number.isFinite(threshold)) throw new TypeError("Expected a finite threshold");
 

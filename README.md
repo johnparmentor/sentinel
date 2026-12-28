@@ -8,6 +8,15 @@
 
 ![SENTINEL paused on a wide burst and a drifting tone](docs/dashboard.png)
 
+## Replay a private recording
+
+1. In the [local receiver viewer](docs/receiver.md), choose **Save recording** after capture ends. Saving earlier takes a partial snapshot. Keep the resulting JSON private.
+2. Open the portable **SENTINEL.html** or local **index.html** and choose **Open recording**. No receiver, network or upload is required for replay. The public portfolio demo continues to use synthetic data.
+3. Select a frequency in the 98–100 MHz spectrum. Use **Occupancy** for the entire recording or a 30-second window, including a shorter final window. **Find peak** selects the earliest maximum. **View in replay** jumps there. **Events** lists intervals at the shared threshold, initially 6 relative dB for recordings.
+4. **Back to demo** resets playback and thresholds. CSV exports use the source label `rtl_power-v1` for recordings. Keep the original JSON for settings and warnings. CSV files are analysis outputs and cannot be reopened as sessions.
+
+Recorded levels depend on automatic gain and are uncalibrated. Frequency accuracy is unverified if the receiver reports a PLL warning. The relative scales of the demo and receiver are independent. [Recording format and limits](docs/receiver.md#recording-format)
+
 ## Try the replay
 
 1. Press **Play**. The replay starts paused at 12:01:21.500 UTC, when all four programmed tracks are active. Scrub to the left edge to start at the beginning.
@@ -47,14 +56,14 @@ These are threshold crossings in a simulation, not transmitter identifications.
 
 The deterministic `synthetic-v1` fixture starts at 2026-01-01T12:00:00.000Z. It spans two minutes in 480 slots spaced 250 ms apart. Each populated slot contains 640 samples beginning at 902,000,000 Hz with 12,500 Hz spacing. The final bin is 909,987,500 Hz. The upper display edge is 910 MHz. Three missing frames occupy [12:00:37.000, 12:00:37.750) UTC.
 
-Power values are uncalibrated relative dB. Track labels describe generated features. They do not identify real emitters. The synthetic replay has no radio control, live API, capture import, database connection or telemetry. All state is local to the tab. Reload to reset.
+Power values are uncalibrated relative dB. Track labels describe generated features. They do not identify real emitters. The portable dashboard has no radio control, live API, database connection or telemetry. All state is local to the tab. Reload to reset.
 
 ## Development
 
 The runtime uses plain JavaScript and Canvas. The generator in `replay.js` is independent of the presentation in `dashboard.js`. The generator and portable build use Node.js built-ins only.
 
 ```sh
-node --test replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
+node --test recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
 node pack.cjs
 ```
 
@@ -64,7 +73,7 @@ For optional browser regression tests, provide `playwright-core` in the developm
 
 ## Scope
 
-The receiver and simulation are separate views. Run `python -ESBs -m unittest test_power test_listen` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
+The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
 
 ## License
 

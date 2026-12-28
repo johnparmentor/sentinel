@@ -7,6 +7,7 @@
   <title>SENTINEL · Spectrum replay</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
+  <script defer src="recording.js"></script>
   <script defer src="replay.js"></script>
   <script defer src="events.js"></script>
   <script defer src="occupancy.js"></script>
@@ -14,6 +15,7 @@
   <script defer src="dashboard.js"></script>
 </head>
 <body>
+<div id="viewer">
 <header><div class="wrap bar">
   <div class="brand"><img src="mark.svg" alt="" width="35" height="35">SENTINEL</div>
   <div class="mode"><i></i>Synthetic replay</div>
@@ -22,6 +24,13 @@
   <button id="export" aria-label="Export CSV"><span data-icon="download"></span>Export CSV</button>
 </div></header>
 <main class="wrap">
+  <div class="recording">
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="load">Open recording</button>
+    <button id="demo" hidden>Back to demo</button>
+    <span id="origin">Private JSON · Up to 1 MiB · Opens locally</span>
+    <span id="fileError" role="alert"></span>
+  </div>
   <div class="intro">
     <h1>Spectrum replay</h1>
     <div class="views">
@@ -55,7 +64,7 @@
         <button id="next" class="plain" data-icon="next" title="Next frame" aria-label="Next frame"></button>
       </div>
       <div class="timeline">
-        <div class="timing"><strong id="elapsed"></strong> / 02:00<span class="spacer"></span><span id="stamp"></span></div>
+        <div class="timing"><strong id="elapsed"></strong> / <span id="duration">02:00</span><span class="spacer"></span><span id="stamp"></span></div>
         <div class="rail"><canvas id="overview"></canvas><input type="range" id="seek" min="0" max="479" value="320" aria-label="Replay position"></div>
       </div>
       <div class="options">
@@ -155,4 +164,5 @@
   <p>Click the spectrum to pin a bin or click the waterfall to select a bin and time. Select a track to follow its simulated center, even during quiet intervals. Export CSV saves the selected frame with UTC time and bin frequencies in Hz.</p>
   <p><kbd>Space</kbd> Play or pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Step frames, or move by bin when focused on a plot. <kbd>↑</kbd> <kbd>↓</kbd> Step time on a plot.</p>
 </dialog>
+</div>
 </body></html>

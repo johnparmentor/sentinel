@@ -9,7 +9,7 @@
   // indices; missing slots are never part of an occupancy denominator.
   function analyze(frames, threshold = -65, start = 0, end = frames.length) {
     if (!Array.isArray(frames) || frames.length > MAX_FRAMES) {
-      throw new TypeError("Expected at most 480 synthetic frames");
+      throw new TypeError("Expected at most 480 frames");
     }
     if (!Number.isFinite(threshold)) throw new TypeError("Expected a finite threshold");
     if (
@@ -33,6 +33,7 @@
     let byBin = null;
     let observed = 0;
     let occupiedCells = 0;
+    let totalCells = 0;
 
     // Validate shape and samples for the entire recording, even when the window
     // has no data. Its bin width still comes from the recording's observed rows.
@@ -52,8 +53,13 @@
       let hits = 0;
       for (let j = 0; j < row.length; j++) {
         const db = row[j];
+        if (db === null) {
+          if (inWindow) byBin[j].missing = (byBin[j].missing || 0) + 1;
+          continue;
+        }
         if (!Number.isFinite(db)) throw new TypeError("Expected finite relative dB samples");
         if (!inWindow) continue;
+        totalCells++;
         const bin = byBin[j];
         if (db >= threshold) {
           hits++;
@@ -72,7 +78,10 @@
     }
 
     if (byBin === null) byBin = makeBins(MAX_BINS);
-    if (observed > 0) for (const bin of byBin) bin.ratio = bin.hits / observed;
+    for (const bin of byBin) {
+      const samples = observed - (bin.missing || 0);
+      if (samples) bin.ratio = bin.hits / samples;
+    }
     return {
       start,
       end,
@@ -82,7 +91,7 @@
       byBin,
       byFrame,
       occupiedCells,
-      totalCells: observed * byBin.length,
+      totalCells,
     };
   }
 

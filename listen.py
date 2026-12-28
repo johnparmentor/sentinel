@@ -26,7 +26,7 @@ sudo -n systemd-run --expand-environment=no --quiet --pipe --wait --collect --un
 ' listen "$dev"
 """
 ASSETS = {"radio.html": "text/html", "radio.js": "text/javascript",
-          "radio.css": "text/css", "mark.svg": "image/svg+xml"}
+          "recording.js": "text/javascript", "radio.css": "text/css", "mark.svg": "image/svg+xml"}
 
 
 class Session:
@@ -104,7 +104,7 @@ def acquire(session, host, seconds):
             session.state = result
 
 
-def viewer(session):
+def viewer(session, seconds=60):
     prefix = "/" + secrets.token_urlsafe(24) + "/"
     assets = {name: Path(__file__).with_name(name).read_bytes() for name in ASSETS}
 
@@ -118,7 +118,7 @@ def viewer(session):
                 return self.send_error(404)
             name = self.path[len(prefix):] or "radio.html"
             if name == "frames":
-                body = json.dumps(session.snapshot(), allow_nan=False, separators=(",", ":")).encode()
+                body = json.dumps(dict(session.snapshot(), seconds=seconds), allow_nan=False, separators=(",", ":")).encode()
                 kind = "application/json"
             elif name in assets:
                 body, kind = assets[name], ASSETS[name]
@@ -150,7 +150,7 @@ def main():
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,180}", args.host):
         parser.error("Invalid destination")
     session = Session()
-    server, url = viewer(session)
+    server, url = viewer(session, args.seconds)
     with server:
         print(url, flush=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()

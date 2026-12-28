@@ -1,16 +1,120 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 (() => {
+  const template = document.getElementById("viewer").cloneNode(true);
+  let dispose;
+  function switchTo(input) {
+    if (dispose) {
+      dispose();
+      document.getElementById("viewer").replaceWith(template.cloneNode(true));
+    }
+    dispose = mount(input, switchTo);
+  }
+  switchTo(Replay.generate());
+})();
+
+function mount(input, switchTo) {
   const $ = (id) => document.getElementById(id);
-  const { frames, signals, startMs, stepMs, lowHz, binHz } = Replay.generate();
+  const { frames, signals, startMs, stepMs, lowHz, binHz } = input;
+  const measured = Object.hasOwn(input, "warnings");
+  const source = measured ? "rtl_power-v1" : "synthetic-v1";
+  const prefix = measured ? "sentinel-radio-" : "sentinel-synthetic-";
   const count = frames.length,
     bins = frames[0].length,
-    history = 120;
+    history = 30000 / stepMs;
+  let floor = -110,
+    ceiling = -20;
+  if (measured) {
+    const values = frames.flat().filter(Number.isFinite);
+    floor = Math.floor(Math.min(...values)) - 1;
+    ceiling = Math.ceil(Math.max(...values)) + 1;
+    const query = (sel) => document.querySelector(sel);
+    $("viewer").classList.add("measured");
+    $("demo").hidden = false;
+    $("demo").onclick = () => switchTo(Replay.generate());
+    const partial = input.state === "Capture ended" ? "Recorded session" : "Partial recording";
+    $("origin").textContent = [partial + " · " + input.state, ...input.warnings].join(" · ");
+    query(".mode").textContent = "Radio replay";
+    query("h1").textContent = "Radio replay";
+    query("#analysis .unit").textContent = "Recorded";
+    query(".meta").textContent = "98–100 MHz · 7.8125 kHz bins · 1 s / frame";
+    query("footer span:last-child").textContent = "Recorded power · Uncalibrated";
+    query(".eventHeader span:last-child").textContent = "Position / session";
+    query(".scale").replaceChildren(floor + "", document.createElement("span"), ceiling + " dB");
+    $("seek").max = count - 1;
+    $("duration").textContent = new Date(count * stepMs).toISOString().slice(14, 19);
+    $("distribution").setAttribute("aria-valuemax", bins - 1);
+    const gaps = frames.filter((r, i) => !r && frames[i - 1]).length;
+    $("gap").disabled = !gaps;
+    $("gap").textContent = gaps + (gaps === 1 ? " gap" : " gaps");
+    $("interval").replaceChildren(new Option("Full replay", "all"));
+    if (count > 30)
+      for (let i = 0; i < count; i += 30)
+        $("interval").add(new Option(i + "–" + Math.min(count, i + 30) + " s", i));
+    const levels = new Set([6, floor, ceiling]);
+    for (let n = floor; n <= ceiling; n += Math.max(1, Math.ceil((ceiling - floor) / 50)))
+      levels.add(n);
+    $("threshold").replaceChildren(
+      ...Array.from(levels)
+        .sort((a, b) => a - b)
+        .map((n) => new Option(n + " dB", n, n === 6, n === 6)),
+    );
+    const panel = query(".signals");
+    panel.className = "panel session";
+    const title = document.createElement("h2");
+    title.textContent = "Recording details";
+    panel.replaceChildren(title);
+    for (const info of [
+      new Date(startMs).toISOString().replace("T", " ").replace(".000Z", " UTC"),
+      frames.filter(Boolean).length +
+        " reports · " +
+        count +
+        " slots · " +
+        input.seconds +
+        " s requested",
+      "RTL-SDR · Automatic gain · Relative dB",
+      "Select a frequency, then open Occupancy to see its history. Amber marks missing samples.",
+      ...input.warnings,
+    ]) {
+      const p = document.createElement("p");
+      p.textContent = info;
+      panel.append(p);
+    }
+    const help = $("help");
+    for (const el of help.querySelectorAll("p,h3")) el.remove();
+    const note = document.createElement("p");
+    note.textContent =
+      "This file is a local replay. Use Space to play, click the waterfall to seek, or use arrow keys on a plot. Peak hold follows the playback position. Occupancy and Events share a threshold. Coverage counts valid samples of the selected frequency between the first and last reports. Missing samples are excluded. No receiver is connected.";
+    help.append(note);
+  }
+  $("load").onclick = () => {
+    pause();
+    $("file").click();
+  };
+  $("file").onchange = async () => {
+    const file = $("file").files[0];
+    if (!file) return;
+    $("file").value = "";
+    $("load").disabled = true;
+    $("demo").disabled = true;
+    let decoded;
+    try {
+      if (file.size > 1048576) throw Error();
+      decoded = SentinelRecording.decode(await file.text());
+    } catch {
+      $("fileError").textContent =
+        "Could not open file. Use a SENTINEL recording JSON up to 1 MiB.";
+      $("load").disabled = false;
+      $("demo").disabled = false;
+      return;
+    }
+    switchTo(decoded);
+  };
   const colors = ["#74ebd5", "#ffbe72", "#b69aff", "#78bcff"];
   const labels = ["Steady carrier", "Wide burst", "Drifting tone", "Periodic beacon"];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const hz = (bin) => lowHz + bin * binHz;
-  const mhz = (bin) => (hz(bin) / 1e6).toFixed(4);
+  const mhz = (bin) => (hz(bin) / 1e6).toFixed(measured ? 7 : 4);
   const utc = (i) => new Date(startMs + i * stepMs).toISOString();
   const icons = {
     bars: "M3 19V13M8 19V5M13 19V10M18 19V3M23 19V14",
@@ -35,9 +139,9 @@
   }
   document.querySelectorAll("[data-icon]").forEach((el) => icon(el, el.dataset.icon));
   const state = {
-    frame: 326,
-    track: 1,
-    bin: 250,
+    frame: measured ? 0 : 326,
+    track: measured ? -1 : 1,
+    bin: measured ? 128 : 250,
     zoom: 1,
     hold: false,
     loop: false,
@@ -63,7 +167,7 @@
 
   // Cache cumulative maxima so reverse seeks cannot preserve future measurements.
   const maxima = [];
-  let maxRow = new Float32Array(bins).fill(-Infinity);
+  let maxRow = new Float64Array(bins).fill(-Infinity);
   const samples = document.createElement("canvas");
   samples.width = bins;
   samples.height = count;
@@ -80,9 +184,14 @@
   ];
   frames.forEach((row, i) => {
     if (row) {
-      maxRow = maxRow.map((v, j) => Math.max(v, row[j]));
+      maxRow = maxRow.map((v, j) => (row[j] === null ? v : Math.max(v, row[j])));
       row.forEach((value, j) => {
-        const stop = clamp((value + 105) / 80, 0, 1) * 6;
+        if (value === null) {
+          bitmap.data.set([255, 196, 107, 255], ((count - 1 - i) * bins + j) * 4);
+          return;
+        }
+        const stop =
+          clamp(measured ? (value - floor) / (ceiling - floor) : (value + 105) / 80, 0, 1) * 6;
         const a = Math.min(5, Math.floor(stop));
         const offset = ((count - 1 - i) * bins + j) * 4;
         for (let k = 0; k < 3; k++)
@@ -139,7 +248,7 @@
     const row = frames[state.frame],
       right = left + width,
       bottom = top + height;
-    const y = (value) => top + (height * (-20 - value)) / 90;
+    const y = (value) => top + (height * (ceiling - value)) / (ceiling - floor);
     const tickCount = w < 310 && state.zoom > 1 ? 1 : w < 500 ? 2 : w < 900 ? 4 : 8;
     c.fillStyle = "#0b121e";
     c.fillRect(left, top, width, height);
@@ -176,7 +285,8 @@
         line(c, left, yy, right, yy, "#ffffff23");
       }
     } else {
-      for (let db = -20; db >= -110; db -= 15) {
+      for (let k = 0; k <= 6; k++) {
+        const db = Math.round((ceiling - (k * (ceiling - floor)) / 6) * 10) / 10;
         text(c, String(db), left - 7, y(db), "right");
         line(c, left, y(db), right, y(db), "#233045");
       }
@@ -185,7 +295,9 @@
       const b = start + (j * span) / tickCount,
         xx = x(b);
       line(c, xx, top, xx, bottom, water ? "#ffffff28" : "#233045");
-      const val = (hz(b) / 1e6).toFixed(state.zoom === 1 ? 0 : 4);
+      const val = (hz(b) / 1e6).toFixed(
+        measured ? (state.zoom === 1 ? 2 : 4) : state.zoom === 1 ? 0 : 4,
+      );
       text(
         c,
         val + (j === tickCount ? " MHz" : ""),
@@ -198,9 +310,25 @@
     c.beginPath();
     c.rect(left, top, width, height);
     c.clip();
-    const cursor = x(state.bin);
-    if (!water && row) {
+    const cursor = x(state.bin + (measured ? 0.5 : 0));
+    if (!water) {
       function trace(data, stroke, fill) {
+        if (measured) {
+          c.fillStyle = stroke;
+          for (let j = start; j < start + span; j++) {
+            if (!Number.isFinite(data[j])) continue;
+            const yy = y(data[j]);
+            if (fill) {
+              c.fillStyle = "#61eed233";
+              c.fillRect(x(j), yy, width / span, bottom - yy);
+              c.fillStyle = stroke;
+            }
+            c.fillRect(x(j), yy, width / span, 2);
+            if (j > start && Number.isFinite(data[j - 1]))
+              line(c, x(j), y(data[j - 1]), x(j), yy, stroke);
+          }
+          return;
+        }
         c.beginPath();
         for (let j = start; j < start + span; j++) c.lineTo(x(j), y(data[j]));
         c.lineTo(right, y(data[start + span - 1]));
@@ -218,17 +346,18 @@
         }
       }
       if (state.hold) trace(maxima[state.frame], "#ffc46b", false);
-      trace(row, "#61eed2", true);
+      if (row) trace(row, "#61eed2", true);
       signals.forEach((s, i) => {
         const b = s.binAt(state.frame),
           xx = x(b);
-        if (!s.activeAt(state.frame) || b < start || b >= start + span) return;
+        if (!row || !s.activeAt(state.frame) || b < start || b >= start + span) return;
         c.fillStyle = colors[i];
         c.beginPath();
         c.arc(xx, y(row[b]), 3.4, 0, Math.PI * 2);
         c.fill();
       });
-    } else if (!water)
+    }
+    if (!water && !row)
       text(
         c,
         "Missing frame · No samples",
@@ -240,7 +369,7 @@
     if (row || water) {
       c.setLineDash([4, 4]);
       line(c, cursor, top, cursor, bottom, "#efffffcd");
-      if (!water) {
+      if (!water && row[state.bin] !== null) {
         c.setLineDash([]);
         c.beginPath();
         c.arc(cursor, y(row[state.bin]), 5, 0, 2 * Math.PI);
@@ -285,7 +414,12 @@
     const { c, w, h } = surface($("overview"));
     const size = w / count;
     frames.forEach((row, i) => {
-      const v = row ? signals.reduce((total, s) => total + (row[s.binAt(i)] + 105) / 320, 0) : 1;
+      const v =
+        measured && row
+          ? (Math.max(...row.filter(Number.isFinite)) - floor) / (ceiling - floor)
+          : row
+            ? signals.reduce((total, s) => total + (row[s.binAt(i)] + 105) / 320, 0)
+            : 1;
       const height = clamp(v * h, 2, h);
       c.fillStyle = !row ? "#ffc46b" : i <= state.frame ? "#54c9b7" : "#40536b";
       c.fillRect(i * size, (h - height) / 2, Math.max(1, size * 0.72), height);
@@ -299,12 +433,15 @@
     if (s) state.bin = s.binAt(i);
     $("tracking").textContent = s ? "Following " + s.name.toLowerCase() : "Pinned bin";
     $("frequency").textContent = mhz(state.bin);
-    $("power").textContent = row ? row[state.bin].toFixed(1) + " dB" : "No data";
+    $("power").textContent =
+      row?.[state.bin] != null ? row[state.bin].toFixed(measured ? 2 : 1) + " dB" : "No data";
     $("notice").textContent = !row
       ? "Missing frame · Power unavailable"
-      : s && !s.activeAt(i)
-        ? "Quiet interval · Showing noise floor"
-        : "";
+      : row[state.bin] === null
+        ? "Missing bin · Power unavailable"
+        : s && !s.activeAt(i)
+          ? "Quiet interval · Showing noise floor"
+          : "";
     $("bin").textContent = state.bin;
     $("seek").value = i;
     $("stamp").textContent = utc(i).slice(11, 23) + " UTC";
@@ -375,7 +512,10 @@
   $("play").onclick = play;
   $("back").onclick = () => seek(state.frame - 1);
   $("next").onclick = () => seek(state.frame + 1);
-  $("gap").onclick = () => seek(frames.indexOf(null));
+  $("gap").onclick = () => {
+    const next = frames.findIndex((row, i) => i > state.frame && !row && frames[i - 1]);
+    seek(next < 0 ? frames.indexOf(null) : next);
+  };
   $("seek").oninput = (e) => seek(Number(e.target.value));
   $("rate").onchange = () => {
     if (state.playing) schedule();
@@ -403,9 +543,9 @@
     $("help").showModal();
   };
   $("close").onclick = () => $("help").close();
-  document.addEventListener("visibilitychange", () => {
+  document.onvisibilitychange = () => {
     if (document.hidden) pause();
-  });
+  };
   for (const el of [$("spectrum"), $("waterfall")]) {
     el.onclick = (e) => {
       const { left, top, width, height, start, span } = windowFor(el);
@@ -418,11 +558,14 @@
       state.track = -1;
       state.bin =
         start +
-        Math.min(span - 1, Math.floor((dx / width) * span + (el.id === "spectrum" ? 0.5 : 0)));
+        Math.min(
+          span - 1,
+          Math.floor((dx / width) * span + (!measured && el.id === "spectrum" ? 0.5 : 0)),
+        );
       seek(time);
     };
   }
-  document.addEventListener("keydown", (e) => {
+  document.onkeydown = (e) => {
     if (
       e.altKey ||
       e.ctrlKey ||
@@ -452,14 +595,16 @@
       render();
       announce();
     } else seek(state.frame + step);
-  });
+  };
   $("export").onclick = () => {
     const i = state.frame,
       row = frames[i];
     if (!row) return;
     const lines = ["source,frame_index,utc,frequency_hz,relative_db"];
-    row.forEach((v, j) => lines.push(["synthetic-v1", i, utc(i), hz(j), v.toFixed(4)].join(",")));
-    download(lines, "sentinel-synthetic-" + i + ".csv");
+    row.forEach((v, j) =>
+      lines.push([source, i, utc(i), hz(j), measured ? v : v.toFixed(4)].join(",")),
+    );
+    download(lines, prefix + i + ".csv");
   };
   function download(lines, name) {
     const url = URL.createObjectURL(new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" }));
@@ -477,9 +622,13 @@
     if ($("order").value === "power") events.sort((a, b) => b.peakDb - a.peakDb);
     if ($("order").value === "duration") events.sort((a, b) => b.end - b.start - (a.end - a.start));
     $("total").textContent =
-      threshold === -65 ? events.length : events.length + " ≥ " + threshold + " dB";
+      measured || threshold === -65 ? events.length : events.length + " ≥ " + threshold + " dB";
     $("resultCount").textContent = events.length
-      ? events.length + " events at or above " + threshold + " relative dB · Synthetic data"
+      ? events.length +
+        " events at or above " +
+        threshold +
+        " relative dB · " +
+        (measured ? "Recording" : "Synthetic data")
       : "No events at this threshold. Try a lower value.";
     $("eventExport").disabled = !events.length;
     const results = $("results");
@@ -489,7 +638,7 @@
       row.className = "eventGrid eventRow";
       const start = utc(event.start).slice(11, 23);
       const frequency = mhz(event.peakBin);
-      const level = event.peakDb.toFixed(1);
+      const level = event.peakDb.toFixed(measured ? 2 : 1);
       row.setAttribute(
         "aria-label",
         "Start " +
@@ -539,22 +688,26 @@
     for (const e of events)
       lines.push(
         [
-          "synthetic-v1",
+          source,
           $("threshold").value,
           utc(e.start),
           utc(e.end),
           seconds(e),
           utc(e.peakFrame),
           hz(e.peakBin),
-          e.peakDb.toFixed(4),
+          measured ? e.peakDb : e.peakDb.toFixed(4),
           hz(e.lowBin),
           hz(e.highBin),
         ].join(","),
       );
-    download(lines, "sentinel-synthetic-events.csv");
+    download(lines, prefix + "events.csv");
   };
   refreshEvents();
-  SentinelHistory.attach({
+  const detach = SentinelHistory.attach({
+    source,
+    prefix,
+    floor,
+    ceiling,
     frames,
     bins,
     stepMs,
@@ -580,4 +733,9 @@
   const observer = new ResizeObserver(render);
   for (const el of [$("spectrum"), $("waterfall"), $("overview")]) observer.observe(el);
   render();
-})();
+  return () => {
+    pause();
+    detach();
+    observer.disconnect();
+  };
+}
