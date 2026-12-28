@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 preview 1
+
+- Find returns after quiet minutes and equally spaced activity starts in private receiver history.
+- Rank each recorded peak bin by its strongest change over one hour, one day or seven days.
+- Inspect the evidence minute by minute, navigate changes and export rankings, timelines or recent recordings. The optional reader works against the existing 0.7 database.
+
 ## 0.7.0 preview 1
 
 - Monitor the fixed broadcast band continuously with a private systemd worker.

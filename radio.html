@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="radio.css">
 <script defer src="recording.js"></script>
 <script defer src="radio.js"></script>
+<script defer src="investigate.js"></script>
 </head>
 <body>
 <header><div><img src="mark.svg" alt="" width="35" height="35"><strong>SENTINEL</strong>
@@ -20,6 +21,32 @@
 <div class="title"><h2>Historical baseline</h2><span id="readiness"></span><button id="hourly">Hourly CSV</button></div>
 <p id="historySummary"></p>
 <canvas id="hours" aria-label="Hourly report coverage and detected changes across the past seven days"></canvas>
+<div id="research">
+<div class="title"><h2>Investigate activity</h2>
+<label>Look back <select id="window"><option value="1">1 hour</option><option value="24">24 hours</option><option value="168" selected>7 days</option></select></label>
+<button id="scan">Analyze archive</button>
+<button id="rankingCSV" disabled>Rankings CSV</button></div>
+<p id="scanStatus" role="status">Take a snapshot of the archive. The live feed will continue.</p>
+<div id="findings" hidden>
+<div class="title">
+<label>Show <select id="filter"><option value="rank">Ranked changes</option><option value="period">Regular intervals</option><option value="returns">Returning activity</option><option value="active">Active bins</option><option value="all">All bins</option></select></label>
+<label>Bin <input id="probe" type="number" min="0" max="255" value="128" required></label>
+<button id="inspect">Inspect history</button></div>
+<p id="guide"></p>
+<div id="rankings"></div>
+<p id="queryStatus" role="status"></p>
+<div id="evidence" hidden>
+<div class="title"><h2 id="subject"></h2><button id="locate">Show live bin</button><button id="traceCSV">Timeline CSV</button></div>
+<p id="pattern"></p>
+<p id="reason"></p>
+<canvas id="trace" aria-label="Minute peaks relative to the band median. Use the slider below to inspect a minute."></canvas>
+<p>Peak per column · Mint ≥ 6 dB · Blue below 6 dB · Amber missing or excluded · White selected minute</p>
+<input id="cursor" type="range" min="0" value="0" aria-label="Selected archive minute">
+<div class="title"><button id="backHit">Previous change</button><button id="nextHit">Next change</button><button id="downloadHit">Save selected minute</button></div>
+<p id="reading" aria-live="polite"></p>
+</div>
+</div>
+</div>
 <div class="title"><h2>Recent changes</h2><button id="changeCSV">Changes CSV</button></div>
 <div id="changes"></div>
 <div class="title"><label>Replay minute (UTC) <input id="minute" required type="datetime-local"></label><button id="getMinute">Save minute</button><span role="status" id="retrieval"></span></div>

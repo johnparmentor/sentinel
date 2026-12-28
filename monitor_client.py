@@ -11,6 +11,32 @@ from health import PLL_WARNING
 READ = "sudo -n -u sentinel-spectrum /usr/bin/python3 -ISB /usr/local/lib/sentinel-monitor/monitor.pyz "
 
 
+def bounded_read(command, limit, timeout):
+    """Stop the local reader on overflow or a stalled stream."""
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as proc:
+        expired = threading.Event()
+
+        def abort():
+            expired.set()
+            proc.kill()
+
+        timer = threading.Timer(timeout, abort)
+        timer.daemon = True
+        timer.start()
+        try:
+            body = proc.stdout.read(limit + 1)
+            if len(body) > limit:
+                raise ValueError("oversized response")
+            if proc.wait() or expired.is_set():
+                raise ValueError("reader failed")
+            return json.loads(body)
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                proc.kill()
+
+
 class Monitor:
     def __init__(self, host, ssh):
         self.host = host
@@ -75,11 +101,22 @@ class Monitor:
             raise ValueError("unavailable")
         try:
             command = self.ssh(self.host, READ + "minute " + str(stamp))
-            result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, check=True, timeout=12)
-            if len(result.stdout) > 1048576:
-                raise ValueError("oversized minute")
-            return json.loads(result.stdout)
+            return bounded_read(command, 1048576, 12)
+        finally:
+            self.fetch.release()
+
+    def investigate(self, query):
+        from investigate import arguments
+        hours, end, target = arguments(query)
+        latest = self.history.get("end")
+        if not latest or not latest - 86400 < end <= latest:
+            raise ValueError("refresh archive")
+        if not self.fetch.acquire(False):
+            return {"busy": True}
+        try:
+            suffix = "all" if target is None else str(target)
+            cmd = READ.replace("monitor.pyz ", "investigate.pyz ") + f"{hours}/{end}/{suffix}"
+            return bounded_read(self.ssh(self.host, cmd), 8388608, 25)
         finally:
             self.fetch.release()
 

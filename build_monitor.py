@@ -22,6 +22,10 @@ def build(device):
         for name in ["health.py", "power.py", "monitor_analysis.py", "monitor_store.py", "monitor_pi.py"]:
             bundle.writestr(entry(name), Path(name).read_bytes().replace(b"\r\n", b"\n"))
         bundle.writestr(entry("__main__.py"), "from monitor_pi import main\nmain()\n")
+    with ZipFile(out/"investigate.pyz", "w") as bundle:
+        for name in ["recurrence.py", "investigate.py"]:
+            bundle.writestr(entry(name), Path(name).read_bytes().replace(b"\r\n", b"\n"))
+        bundle.writestr(entry("__main__.py"), "from investigate import main\nmain()\n")
     unit = Path("sentinel-monitor.service").read_text().replace("@DEVICE@", device)
     (out/"sentinel-monitor.service").write_bytes(unit.encode())
 

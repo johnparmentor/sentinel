@@ -14,6 +14,10 @@
 
 With a [provisioned monitor](docs/monitor.md), run `python -ESBs listen.py user@host --monitor`. The Pi checks each closed minute against the previous 24 hours, even with the viewer closed. Inspect hourly report coverage and candidate counts over seven days. Save an interesting minute for offline analysis. The public simulation and portable HTML never connect to a receiver.
 
+## Investigate a signal
+
+In the private viewer select **Analyze archive**. Choose an hour, a day or a week and inspect ranked changes, returning activity or regularly spaced starts. Select any bin to see its timeline. Step through changes and save a recent minute to replay offline. [Interpret the evidence and install the reader](docs/investigation.md).
+
 ## Compare two recordings
 
 In the portable dashboard, choose **Open recordings** and select two JSON files in either order. Or open one, then choose **Compare with…** to add another. The earlier recording becomes the reference and the later one opens for inspection. Times must not overlap. The receiver grid and report cadence must match. Use the same antenna and placement.
@@ -105,7 +109,7 @@ For optional browser regression tests, provide `playwright-core` in the developm
 
 ## Scope
 
-The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen test_health test_recovery test_monitor_analysis test_monitor` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
+The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen test_health test_recovery test_monitor_analysis test_monitor test_investigate test_recurrence` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
 
 ## License
 
