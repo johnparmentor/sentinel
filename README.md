@@ -34,3 +34,7 @@ For optional browser regression tests, provide `playwright-core` in the developm
 ## Scope
 
 This first standalone milestone exercises synthetic replay and interaction. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
+
+## License
+
+Copyright 2026 John Armentor. Licensed under [Apache 2.0](LICENSE).

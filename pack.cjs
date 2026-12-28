@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 "use strict";
 // Build the portable copy from the same local assets as the browser entry point.
 const fs = require("node:fs");
@@ -8,7 +9,9 @@ const hash = (text) => "'sha256-" + createHash("sha256").update(text).digest("ba
 const css = read("style.css");
 const js = read("replay.js") + "\n" + read("dashboard.js");
 const logo = "data:image/svg+xml;base64," + Buffer.from(read("mark.svg")).toString("base64");
+const license = read("LICENSE").replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const html = read("index.html")
+  .replace("</body>", () => "<pre hidden>Copyright 2026 John Armentor\n" + license + "</pre></body>")
   .replaceAll("mark.svg", logo)
   .replace("style-src 'self'", "style-src " + hash(css))
   .replace("script-src 'self'", "script-src " + hash(js))

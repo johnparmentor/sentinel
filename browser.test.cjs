@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 "use strict";
 // Optional developer test. The application itself has no browser automation dependency.
 const assert = require("node:assert/strict");

@@ -1,0 +1,35 @@
+name: Replay
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test synthetic observations and build offline dashboard
+        run: |
+          set -euo pipefail
+          node --version
+          node --test replay.test.cjs
+          node pack.cjs
+          sha256sum dist/SENTINEL.html
+      - name: Check portable dashboard in Chrome
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          set -euo pipefail
+          timeout 45 google-chrome --headless --disable-background-networking --disable-gpu \
+            --user-data-dir="$RUNNER_TEMP/profile" --dump-dom "file://$PWD/dist/SENTINEL.html" > "$RUNNER_TEMP/view"
+          grep -Fq '<strong id="frequency">905.1250</strong>' "$RUNNER_TEMP/view"
+          grep -Fq '12:01:21.500 UTC</span>' "$RUNNER_TEMP/view"
