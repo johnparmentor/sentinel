@@ -8,6 +8,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="replay.js"></script>
+  <script defer src="events.js"></script>
   <script defer src="dashboard.js"></script>
 </head>
 <body>
@@ -21,6 +22,7 @@
 <main class="wrap">
   <div class="intro">
     <h1>Spectrum replay</h1>
+    <button id="events" aria-haspopup="dialog"><span data-icon="list"></span>Events <b id="total"></b></button>
     <div class="meta"><span>902–910 MHz</span><span>12.5 kHz bins</span><span>250 ms / frame</span></div>
   </div>
   <div class="layout">
@@ -79,9 +81,29 @@
   </div>
   <footer><span id="frame"></span><span>Simulated data only · No receiver connected</span></footer>
 </main>
+<dialog id="catalog" aria-labelledby="eventTitle">
+  <div class="toolbar"><h2 id="eventTitle">Detected events</h2><div class="spacer"></div>
+    <button id="dismiss" class="plain" data-icon="close" aria-label="Close events"></button>
+  </div>
+  <p>Choose an event to inspect its strongest sample. Gaps split events.</p>
+  <div class="filters">
+    <label>Threshold<select id="threshold" aria-label="Threshold in relative dB">
+      <option value="-75">−75 dB</option><option value="-65" selected>−65 dB</option>
+      <option value="-55">−55 dB</option><option value="-45">−45 dB</option>
+      <option value="-35">−35 dB</option><option value="-30">−30 dB</option>
+    </select></label>
+    <label>Order<select id="order"><option value="time">Start time</option><option value="power">Strongest</option><option value="duration">Longest</option></select></label>
+    <button id="eventExport"><span data-icon="download"></span>Events CSV</button>
+  </div>
+  <div class="eventGrid eventHeader"><span>Start UTC</span><span>Duration</span><span>Peak MHz</span><span>Rel. dB</span><span>Position / 2 min</span></div>
+  <div id="results"></div>
+  <p id="resultCount" role="status"></p>
+</dialog>
 <dialog id="help" aria-labelledby="guide-title">
   <div class="toolbar"><h2 id="guide-title">Replay guide</h2><div class="spacer"></div><button id="close" class="plain" data-icon="close" aria-label="Close"></button></div>
   <p>Explore a two-minute synthetic signal recording. No radio, network connection or real measurements are involved.</p>
+  <h3>Find an event</h3>
+  <p>The detector groups adjacent bins at or above your chosen relative power threshold. A missing or quiet frame ends an event. Select a row to pause at the peak. Use Events CSV to save the list with UTC times and frequency bounds.</p>
   <h3>Read the plots</h3>
   <p>The spectrum shows one frame. Peak hold adds the maximum observed in each bin up to that frame. Seeking backward also rewinds the maximum.</p>
   <p>Brighter waterfall colors indicate higher relative power. Newest frames are at the top. Amber hatching marks missing frames. Empty history before the start has no data.</p>

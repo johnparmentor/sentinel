@@ -25,7 +25,15 @@ for (const [file, width, height] of [
     page.on("request", (req) => {
       if (/^https?:/.test(req.url())) errors.push(req.url());
     });
-    await page.goto(pathToFileURL(path.join(__dirname, file)).href);
+    let entry = path.join(__dirname, file);
+    if (file.startsWith("dist/")) {
+      const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sentinel-check-"));
+      t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+      const copy = path.join(dir, "SENTINEL.html");
+      fs.copyFileSync(entry, copy);
+      entry = copy;
+    }
+    await page.goto(pathToFileURL(entry).href);
     const get = (id) => page.locator("#" + id);
     const click = (id) => get(id).click({ timeout: 3000 });
     const read = (id) => get(id).textContent();
@@ -43,6 +51,47 @@ for (const [file, width, height] of [
     await click("guide");
     assert.ok(await get("help").isVisible());
     await page.keyboard.press("Escape");
+    await click("events");
+    const rows = page.locator(".eventRow");
+    assert.equal(await rows.count(), 15);
+    assert.ok(await get("catalog").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await get("threshold").selectOption("-30");
+    assert.equal(await rows.count(), 0);
+    assert.ok(await get("eventExport").isDisabled());
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "events");
+    assert.match(await read("events"), /0 ≥ -30 dB/);
+    await click("events");
+    await get("threshold").selectOption("-35");
+    assert.equal(await rows.count(), 6);
+    await get("threshold").selectOption("-65");
+    await get("order").selectOption("duration");
+    assert.match(await rows.first().textContent(), /82\.25 s/);
+    await get("order").selectOption("power");
+    assert.equal(await rows.first().locator("span").nth(3).textContent(), "-31.0");
+    const eventDownload = page.waitForEvent("download", { timeout: 5000 });
+    await click("eventExport");
+    const entries = fs
+      .readFileSync(await (await eventDownload).path(), "utf8")
+      .trim()
+      .split(/\r?\n/);
+    assert.equal(entries.length, 16);
+    for (const line of entries.slice(1)) {
+      const [source, threshold, start, end, seconds, peak, hz, db, low, high] = line.split(",");
+      assert.equal(source, "synthetic-v1");
+      assert.equal(threshold, "-65");
+      const slot = (iso) => (Date.parse(iso) - Date.UTC(2026, 0, 1, 12)) / 250;
+      assert.ok(slot(end) <= 148 || slot(start) >= 151);
+      assert.ok(slot(start) <= slot(peak) && slot(peak) < slot(end));
+      assert.equal(Number(seconds), (slot(end) - slot(start)) / 4);
+      assert.ok(Number(low) <= Number(hz) && Number(hz) <= Number(high));
+      assert.equal(frames[slot(peak)][(Number(hz) - 902000000) / 12500].toFixed(4), db);
+    }
+    await rows.filter({ hasText: "12:01:20.000" }).first().press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "spectrum");
+    assert.equal(await read("stamp"), "12:01:20.000 UTC");
+    assert.equal(await read("frequency"), "905.1250");
+    assert.equal(await read("power"), "-31.0 dB");
     await click("gap");
     assert.equal(await read("stamp"), "12:00:37.000 UTC");
     for (let i = 0; i < 3; i++) {

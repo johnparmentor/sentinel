@@ -13,6 +13,7 @@
   const mhz = (bin) => (hz(bin) / 1e6).toFixed(4);
   const utc = (i) => new Date(startMs + i * stepMs).toISOString();
   const icons = {
+    list: "M3 5H5M3 12H5M3 19H5M9 5H21M9 12H21M9 19H21",
     play: "M6 4L19 12L6 20Z",
     pause: "M6 5H9V19H6ZM15 5H18V19H15Z",
     back: "M5 5V19M19 5L8 12L19 19Z",
@@ -421,7 +422,14 @@
     };
   }
   document.addEventListener("keydown", (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || $("help").open || e.target.matches("input,select"))
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      $("help").open ||
+      $("catalog").open ||
+      e.target.matches("input,select")
+    )
       return;
     if (e.target.matches("button") && e.code === "Space") return;
     if (e.code === "Space") {
@@ -449,13 +457,100 @@
     if (!row) return;
     const lines = ["source,frame_index,utc,frequency_hz,relative_db"];
     row.forEach((v, j) => lines.push(["synthetic-v1", i, utc(i), hz(j), v.toFixed(4)].join(",")));
+    download(lines, "sentinel-synthetic-" + i + ".csv");
+  };
+  function download(lines, name) {
     const url = URL.createObjectURL(new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "sentinel-synthetic-" + i + ".csv";
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  let events = [];
+  const seconds = (e) => (((e.end - e.start) * stepMs) / 1000).toFixed(2);
+  function refreshEvents() {
+    const threshold = Number($("threshold").value);
+    events = SentinelEvents.detect(frames, threshold);
+    if ($("order").value === "power") events.sort((a, b) => b.peakDb - a.peakDb);
+    if ($("order").value === "duration") events.sort((a, b) => b.end - b.start - (a.end - a.start));
+    $("total").textContent = threshold === -65 ? events.length : events.length + " ≥ " + threshold + " dB";
+    $("resultCount").textContent = events.length
+      ? events.length + " events at or above " + threshold + " relative dB · Synthetic data"
+      : "No events at this threshold. Try a lower value.";
+    $("eventExport").disabled = !events.length;
+    const results = $("results");
+    results.replaceChildren();
+    for (const event of events) {
+      const row = document.createElement("button");
+      row.className = "eventGrid eventRow";
+      const start = utc(event.start).slice(11, 23);
+      const frequency = mhz(event.peakBin);
+      const level = event.peakDb.toFixed(1);
+      row.setAttribute(
+        "aria-label",
+        "Start " +
+          start +
+          " UTC, duration " +
+          seconds(event) +
+          " seconds. Jump to peak " +
+          frequency +
+          " MHz, " +
+          level +
+          " relative dB at " +
+          utc(event.peakFrame).slice(11, 23) +
+          " UTC",
+      );
+      for (const field of [start, seconds(event) + " s", frequency, level]) {
+        const cell = document.createElement("span");
+        cell.textContent = field;
+        row.append(cell);
+      }
+      const strip = document.createElement("span");
+      const bar = document.createElement("i");
+      bar.style.left = (100 * event.start) / count + "%";
+      bar.style.width = (100 * (event.end - event.start)) / count + "%";
+      strip.append(bar);
+      row.append(strip);
+      row.onclick = () => {
+        $("catalog").close();
+        state.track = -1;
+        state.bin = event.peakBin;
+        seek(event.peakFrame);
+        $("spectrum").focus();
+      };
+      results.append(row);
+    }
+    results.scrollTop = 0;
+  }
+  $("events").onclick = () => {
+    pause();
+    $("catalog").showModal();
   };
+  $("dismiss").onclick = () => $("catalog").close();
+  $("threshold").onchange = $("order").onchange = refreshEvents;
+  $("eventExport").onclick = () => {
+    const lines = [
+      "source,threshold_relative_db,start_utc,end_exclusive_utc,duration_s,peak_utc,peak_hz,peak_relative_db,lowest_bin_hz,highest_bin_hz",
+    ];
+    for (const e of events)
+      lines.push(
+        [
+          "synthetic-v1",
+          $("threshold").value,
+          utc(e.start),
+          utc(e.end),
+          seconds(e),
+          utc(e.peakFrame),
+          hz(e.peakBin),
+          e.peakDb.toFixed(4),
+          hz(e.lowBin),
+          hz(e.highBin),
+        ].join(","),
+      );
+    download(lines, "sentinel-synthetic-events.csv");
+  };
+  refreshEvents();
   const observer = new ResizeObserver(render);
   for (const el of [$("spectrum"), $("waterfall"), $("overview")]) observer.observe(el);
   render();

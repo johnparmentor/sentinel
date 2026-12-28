@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           node --version
-          node --test replay.test.cjs
+          node --test replay.test.cjs events.test.cjs
           node pack.cjs
           sha256sum dist/SENTINEL.html
       - name: Check portable dashboard in Chrome
@@ -31,5 +31,6 @@ jobs:
           set -euo pipefail
           timeout 45 google-chrome --headless --disable-background-networking --disable-gpu \
             --user-data-dir="$RUNNER_TEMP/profile" --dump-dom "file://$PWD/dist/SENTINEL.html" > "$RUNNER_TEMP/view"
+          grep -Fq '<b id="total">15</b>' "$RUNNER_TEMP/view"
           grep -Fq '<strong id="frequency">905.1250</strong>' "$RUNNER_TEMP/view"
           grep -Fq '12:01:21.500 UTC</span>' "$RUNNER_TEMP/view"
