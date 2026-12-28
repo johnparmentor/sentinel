@@ -2,13 +2,17 @@
 
 **Which frequencies changed unexpectedly?** SENTINEL compares a short spectrum recording with its own history. Use the [public simulation](https://johnparmentor.com/sentinel) or inspect a private recording offline.
 
-[Roadmap to 1.0](ROADMAP.md) · [Private radio setup](docs/receiver.md)
+[Roadmap to 1.0](ROADMAP.md) · [Private radio setup](docs/receiver.md) · [Continuous monitoring](docs/monitor.md)
 
 **Private receiver** — Run `python -ESBs listen.py user@host` with a provisioned receiver to follow real 98–100 MHz power, inspect a waterfall, measure bin occupancy and export a bounded session. The viewer stays on the local computer.
 
 **Portable demo** — An offline spectrum replay dashboard for exploring how synthetic signals change over time. Open **index.html** in a modern browser. No server, account, package install or receiver is needed.
 
 ![SENTINEL paused on a wide burst and a drifting tone](docs/dashboard.png)
+
+## Track changes over days
+
+With a [provisioned monitor](docs/monitor.md), run `python -ESBs listen.py user@host --monitor`. The Pi checks each closed minute against the previous 24 hours, even with the viewer closed. Inspect hourly report coverage and candidate counts over seven days. Save an interesting minute for offline analysis. The public simulation and portable HTML never connect to a receiver.
 
 ## Compare two recordings
 
@@ -101,7 +105,7 @@ For optional browser regression tests, provide `playwright-core` in the developm
 
 ## Scope
 
-The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen test_health test_recovery` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
+The receiver runs separately. Both recorded and simulated data use the same offline analysis tools. Run `python -ESBs -m unittest test_power test_listen test_health test_recovery test_monitor_analysis test_monitor` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
 
 ## License
 

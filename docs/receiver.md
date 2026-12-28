@@ -6,6 +6,8 @@ This adapter targets an already provisioned Linux receiver. It requires a verifi
 
 The host must have one matching RTL2838, a dedicated sentinel-spectrum user, a udev rule binding the selected serial and USB topology to the sentinel-spectrum group and systemd receiver alias, the two precreated lock files and an idle spectrum worker. The transient service runs with a closed device policy, private network and read-only system files. It never starts the legacy worker or writes to its catalog.
 
+The [continuous monitor](monitor.md) holds the receiver lease. Use --monitor while it is running. A timed capture needs that lease to be free.
+
 ## Reading a session
 
 * Each run requests 10–120 seconds. The single tuning covers 98–100 MHz. Bin k uses 98000000 + k × 7812.5 Hz, from k = 0 through 255. Timestamps are receiver UTC report times with one-second resolution. The extra repeated value has no coordinate.

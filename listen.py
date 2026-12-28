@@ -214,6 +214,13 @@ def viewer(session, seconds=60):
             if name == "frames":
                 body = json.dumps(dict(session.snapshot(), seconds=seconds), allow_nan=False, separators=(",", ":")).encode()
                 kind = "application/json"
+            elif hasattr(session, "minute") and re.fullmatch(r"minute/[0-9]{10}", name):
+                try:
+                    archive = session.minute(int(name[7:]))
+                    body = json.dumps(archive, allow_nan=False).encode()
+                except (ValueError, OSError, subprocess.SubprocessError):
+                    return self.send_error(404)
+                kind = "application/json"
             elif name in assets:
                 body, kind = assets[name], ASSETS[name]
             else:
@@ -241,6 +248,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=60, choices=range(10, 121), metavar="10..120")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--check", action="store_true", help="Check receiver availability without tuning")
+    parser.add_argument("--monitor", action="store_true", help="View an existing monitor without tuning")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,180}", args.host):
         parser.error("Invalid destination")
@@ -248,14 +256,31 @@ def main():
         status = check(args.host)
         print(status)
         return 0 if status == READY else 1
-    session = Session()
-    server, url = viewer(session, args.seconds)
+    if args.monitor:
+        from monitor_client import Monitor
+        session = Monitor(args.host, ssh)
+    else:
+        session = Session()
+    server, url = viewer(session, 120 if args.monitor else args.seconds)
     with server:
         print(url, flush=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         if not args.no_browser:
             webbrowser.open(url)
         try:
+            if args.monitor:
+                print("Read-only monitor. Ctrl+C closes this viewer and leaves collection running.")
+                reader = threading.Thread(target=session.follow, daemon=True)
+                reader.start()
+                try:
+                    while reader.is_alive():
+                        reader.join(0.5)
+                except KeyboardInterrupt:
+                    pass
+                finally:
+                    session.close()
+                    reader.join(3)
+                return 0
             thread = threading.Thread(target=acquire, args=(session, args.host, args.seconds))
             thread.start()
             print("Ctrl+C interrupts capture and keeps partial results available.", flush=True)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 preview 1
+
+- Monitor the fixed broadcast band continuously with a private systemd worker.
+- Compare sustained bin levels with rolling history, track hourly coverage and inspect new or stronger candidates.
+- Export recent minutes for offline replay. The portable simulation is unchanged.
+
 ## 0.6.0 preview 1
 
 - Compare two recordings offline or try the time-window example in the simulation.
