@@ -39,6 +39,8 @@ sudo systemctl status sentinel-monitor
 
 The trusted operator needs noninteractive access as sentinel-spectrum to the installed reader's feed and minute commands only. Never give the viewer general sudo or arbitrary Python privileges. Keep the private loopback URL and measured exports local. Confirm the feed advances and a closed minute replays before using `sudo systemctl enable sentinel-monitor` to start on boot. No public port is needed.
 
+For a temporary handoff to timed sessions, follow [receiver interruption and resumption](qualification.md). Use the read-only audit there to check coverage against UTC, including time outside the retained span.
+
 ## Failure and retention
 
 The service uses the fixed rtl_power 2.0.2 grid and hundredth-dB readings. An unexpected precision fails the archive write. Faults retry after 60 seconds. Inspect `sudo journalctl -u sentinel-monitor -n 20` privately. A busy receiver, changed USB node, identity mismatch or reversed clock requires investigation. Recheck the device and regenerate the reviewed unit if the USB node changes. Keep the device restrictions intact. A crash can lose the open minute. Previously committed minutes and findings survive together.

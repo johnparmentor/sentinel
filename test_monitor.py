@@ -36,6 +36,13 @@ class Archive(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.pack_rows(data)
 
+    def test_history_single_snapshot(self):
+        with patch.object(store, "last", side_effect=AssertionError):
+            self.assertIsNone(store.history(self.db)["end"])
+        store.commit(self.db, T, samples(), "none")
+        with patch.object(store, "last", return_value=T-60):
+            self.assertEqual(store.history(self.db)["end"], T)
+
     def test_reopen_and_detect(self):
         for i in range(5):
             store.commit(self.db, T + i*60, samples(), "startup")
@@ -85,6 +92,30 @@ class Archive(unittest.TestCase):
         self.assertEqual(store.history(self.db)["minutes"], 2)
         self.assertEqual(store.history(self.db)["hours"][0][0], T+store.DAY)
 
+    def test_audit_separates_missing_minutes_and_partial_seconds(self):
+        self.assertEqual(store.audit(self.db), {"minutes": 0})
+        store.commit(self.db, T, samples(), "none")
+        store.commit(self.db, T+180, samples()[:58]+[None]*2, "startup")
+        stats = store.audit(self.db)
+        self.assertEqual((stats["span"], stats["minutes"], stats["longest_gap"]), (4,2,2))
+        self.assertEqual((stats["reports"], stats["missing_reports"]), (118,122))
+        self.assertEqual(stats["partial_minutes"], 1)
+        self.assertEqual(stats["startup_warning_minutes"], 1)
+        self.db.execute("DELETE FROM replay WHERE stamp=?", (T,))
+        self.assertEqual(store.audit(self.db)["replay_mismatches"], 1)
+        self.db.execute("DELETE FROM minutes WHERE stamp=?", (T+180,))
+        with self.assertRaises(ValueError):
+            store.audit(self.db)
+
+    def test_week_includes_outages_at_both_edges(self):
+        stop = T + store.WEEK
+        self.assertEqual(store.window_coverage(self.db, stop)["missing_minutes"], 10080)
+        store.commit(self.db, T+120, samples(), "none")
+        store.commit(self.db, stop-240, samples(), "none")
+        week = store.window_coverage(self.db, stop+17)
+        self.assertEqual((week["leading_gap"], week["trailing_gap"]), (2,3))
+        self.assertEqual((week["missing_minutes"], week["missing_reports"]), (10078,604680))
+
     def test_full_archive_rollover(self):
         # Fill the retention windows with noisy data and 12 events/minute.
         rng = random.Random(77)
@@ -102,6 +133,9 @@ class Archive(unittest.TestCase):
         store.commit(self.db, T, rows, "none")
         hist = store.history(self.db)
         self.assertEqual((hist["minutes"], hist["ready"], len(hist["changes"])), (10080,256,100))
+        stats = store.audit(self.db)
+        self.assertEqual((stats["span"], stats["reports"], stats["replay_minutes"],
+                          stats["replay_mismatches"]), (10080,604800,1440,0))
         self.assertEqual(self.db.execute("SELECT count(*) FROM replay").fetchone()[0], 1440)
         self.assertLess(self.db.execute("PRAGMA page_count").fetchone()[0], 40960)
 
