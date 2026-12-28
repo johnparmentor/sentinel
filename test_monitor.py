@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import build_monitor
 import monitor_pi
 import monitor_store as store
 from monitor_client import Monitor
@@ -127,6 +128,11 @@ class Archive(unittest.TestCase):
 
 
 class Feed(unittest.TestCase):
+    def test_platform_independent_archive_metadata(self):
+        info = build_monitor.entry("example.py")
+        self.assertEqual(info.create_system, 0)
+        self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
+
     def test_admission_rejects_missing_alias_and_duplicate(self):
         node = "/dev/bus/usb/001/002"
         props = b"ID_VENDOR_ID=0bda\nID_MODEL_ID=2838\n"
