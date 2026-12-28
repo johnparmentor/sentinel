@@ -793,8 +793,12 @@ kbd {
   }
 }
 @media (max-width: 365px) {
-  #total { font-size: 11px; }
-  #events {font-size: 12px;}
+  #total {
+    font-size: 11px;
+  }
+  #events {
+    font-size: 12px;
+  }
   .intro h1 {
     font-size: 18px;
   }
@@ -803,5 +807,305 @@ kbd {
   }
   .filters label {
     font-size: 11px;
+  }
+}
+.views {
+  order: 2;
+  margin-left: auto;
+  display: flex;
+  gap: 9px;
+}
+#occupancy {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+#analysis {
+  max-width: 96vw;
+  width: 1080px;
+  padding: 18px 26px;
+  max-height: 95dvh;
+}
+.analysisTools,
+.analysisTools label,
+.analysisFoot,
+.chartTitle,
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.analysisTools {
+  margin: 10px 0 16px;
+  gap: 14px;
+}
+.analysisTools label,
+.chartTitle span,
+.stats div {
+  color: var(--muted);
+  font-size: 13px;
+}
+.analysisTools button,
+.analysisFoot button {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid #293b50;
+  border-radius: 10px;
+  background: #0b1320;
+  padding: 11px 0;
+}
+.stats div {
+  padding: 0 18px;
+}
+.stats div + div {
+  border-left: 1px solid var(--edge);
+}
+.stats strong {
+  display: block;
+  font: 23px var(--mono);
+  color: #f1f6ff;
+  margin: 4px 0;
+}
+.stats div:first-child strong,
+#duty {
+  color: var(--mint);
+}
+.stats small {
+  font-size: 12px;
+}
+.chartTitle {
+  justify-content: space-between;
+  margin: 14px 0 5px;
+}
+.chartTitle h3 {
+  color: white;
+  font-size: 15px;
+  font-weight: 550;
+}
+.chartTitle h3 span {
+  font-weight: 400;
+  margin-left: 4px;
+}
+.legend i:nth-child(2) {
+  background: #52638a;
+}
+.legend i:last-child {
+  background: var(--amber);
+}
+#analysis canvas {
+  height: clamp(100px, 14vh, 175px);
+  cursor: crosshair;
+}
+#analysis #map {
+  height: clamp(134px, 20vh, 260px);
+}
+.analysisFoot {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+  margin-top: 8px;
+}
+#sampleSummary,
+#atTime {
+  font: 14px var(--mono);
+}
+#inspect {
+  background: var(--mint);
+  color: #0b1520;
+  font-weight: 650;
+}
+#inspect:hover {
+  background: #aeffed;
+}
+@media (max-width: 870px) {
+  .intro .meta {
+    display: none;
+  }
+  #analysis {
+    padding: 14px;
+  }
+  .stats strong {
+    font-size: 18px;
+  }
+  .stats div {
+    padding: 0 10px;
+  }
+  .analysisTools {
+    gap: 8px;
+  }
+  .analysisTools label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .analysisTools {
+    align-items: flex-end;
+  }
+}
+@media (max-width: 720px) {
+  .intro .meta {
+    display: flex;
+  }
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .views {
+    gap: 6px;
+  }
+  #occupancy {
+    padding: 4px 6px;
+  }
+  #occupancy svg {
+    display: none;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 10px;
+  }
+  .stats div:nth-child(3) {
+    border-left: none;
+  }
+  .stats strong {
+    font-size: 17px;
+  }
+  .stats small,
+  .stats div,
+  .chartTitle span {
+    font-size: 11px;
+  }
+  .analysisTools {
+    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .analysisTools .spacer,
+  #analysis .unit {
+    display: none;
+  }
+  .analysisTools select {
+    width: 100%;
+  }
+  .chartTitle h3 {
+    font-size: 13px;
+  }
+  .legend {
+    gap: 5px;
+  }
+  #analysis {
+    padding: 10px;
+  }
+  #atTime,
+  #sampleSummary {
+    font-size: 12px;
+  }
+  .analysisFoot {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .analysisFoot button {
+    padding: 5px;
+  }
+  #sampleSummary {
+    width: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .intro h1 {
+    width: 100%;
+  }
+  .views {
+    order: 4;
+    margin: 4px 0 0;
+    width: 100%;
+  }
+  .views button {
+    flex: 1;
+  }
+  #occupancy svg,
+  #events svg {
+    display: block;
+  }
+}
+@media (min-width: 721px) and (max-height: 840px) {
+  #analysis {
+    padding: 10px 18px;
+  }
+  .analysisTools {
+    margin: 3px 0 8px;
+  }
+  .stats {
+    padding: 7px 0;
+  }
+  .stats strong {
+    font-size: 20px;
+    margin: 1px 0;
+  }
+  .chartTitle {
+    margin: 7px 0 2px;
+  }
+  #analysis canvas {
+    height: clamp(95px, 14vh, 118px);
+  }
+  #analysis #map {
+    height: clamp(125px, 20vh, 165px);
+  }
+  .analysisFoot {
+    margin-top: 5px;
+    padding-top: 7px;
+  }
+}
+@media (max-width: 720px) {
+  #analysis canvas {
+    height: 104px;
+  }
+  #analysis #map {
+    height: 140px;
+  }
+  .analysisTools {
+    margin: 5px 0 9px;
+  }
+  .chartTitle {
+    margin: 8px 0 3px;
+  }
+  .analysisFoot {
+    padding-top: 8px;
+    margin-top: 4px;
+  }
+  .stats {
+    padding: 6px 0;
+    row-gap: 5px;
+  }
+  .stats strong {
+    margin: 1px 0;
+  }
+}
+@media (max-width: 370px) {
+  #analysis h2 {
+    font-size: 18px;
+  }
+  .stats div {
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  .stats small {
+    font-size: 10px;
+  }
+  .stats strong {
+    font-size: 15px;
+  }
+  .chartTitle {
+    gap: 3px;
+  }
+  .chartTitle h3 {
+    font-size: 12px;
+  }
+  #atTime,
+  .legend,
+  .chartTitle h3 span {
+    font-size: 10px;
   }
 }
