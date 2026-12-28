@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>SENTINEL · Spectrum replay</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="replay.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><img src="mark.svg" alt="" width="35" height="35">SENTINEL</div>
+  <div class="mode"><i></i>Synthetic replay</div>
+  <div class="spacer"></div>
+  <button id="guide" aria-label="Guide" class="plain"><span data-icon="help"></span>Guide</button>
+  <button id="export" aria-label="Export CSV"><span data-icon="download"></span>Export CSV</button>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Spectrum replay</h1>
+    <div class="meta"><span>902–910 MHz</span><span>12.5 kHz bins</span><span>250 ms / frame</span></div>
+  </div>
+  <div class="layout">
+    <section class="panel charts" aria-label="Frequency and time plots">
+      <div class="toolbar">
+        <h2>Spectrum</h2><span class="unit">Relative dB</span>
+        <div class="spacer"></div>
+        <button id="hold" class="plain" aria-pressed="false" title="Show maximum by bin from the start through this frame"><span class="switch"></span>Peak hold</button>
+        <div class="zoom">
+          <button id="out" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
+          <button id="reset" title="Reset zoom">1×</button>
+          <button id="in" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+        </div>
+      </div>
+      <canvas id="spectrum" tabindex="0" aria-label="Spectrum in relative dB. Click to inspect a frequency or use left and right arrow keys."></canvas>
+      <div class="toolbar lower">
+        <h2>Waterfall</h2><span class="unit">Last 30 s</span><div class="spacer"></div>
+        <div class="scale">−105<span></span>−25 dB</div>
+      </div>
+      <canvas id="waterfall" tabindex="0" aria-label="Waterfall, newest at top. Click to seek and inspect, or use arrow keys."></canvas>
+    </section>
+    <section class="panel transport" aria-label="Playback controls">
+      <div class="controls">
+        <button id="back" class="plain" data-icon="back" title="Previous frame" aria-label="Previous frame"></button>
+        <button id="play" data-icon="play" aria-label="Play" title="Play"></button>
+        <button id="next" class="plain" data-icon="next" title="Next frame" aria-label="Next frame"></button>
+      </div>
+      <div class="timeline">
+        <div class="timing"><strong id="elapsed"></strong> / 02:00<span class="spacer"></span><span id="stamp"></span></div>
+        <div class="rail"><canvas id="overview"></canvas><input type="range" id="seek" min="0" max="479" value="320" aria-label="Replay position"></div>
+      </div>
+      <div class="options">
+        <button id="gap" class="plain" title="Jump to the missing frames"><i></i>1 gap</button>
+        <button id="loop" class="plain" aria-pressed="false" data-icon="loop" aria-label="Loop replay" title="Loop replay"></button>
+        <select id="rate" aria-label="Playback speed">
+          <option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+      </div>
+    </section>
+    <aside>
+      <section class="panel probe">
+        <div class="toolbar"><h2>Inspector</h2><div class="spacer"></div><span id="tracking"></span></div>
+        <div class="reading"><strong id="frequency"></strong> MHz</div>
+        <div class="metrics">
+          <div>Relative power<b id="power"></b></div>
+          <div>Bin index<b id="bin"></b></div>
+        </div>
+        <div id="notice"></div><span id="spoken" role="status"></span>
+      </section>
+      <section class="panel signals">
+        <div class="toolbar"><h2>Signal tracks</h2><div class="spacer"></div><span class="unit">4 simulated</span></div>
+        <div id="tracks"></div>
+        <div class="hint"><span data-icon="pointer"></span>Select a track to follow its center.</div>
+      </section>
+    </aside>
+  </div>
+  <footer><span id="frame"></span><span>Simulated data only · No receiver connected</span></footer>
+</main>
+<dialog id="help" aria-labelledby="guide-title">
+  <div class="toolbar"><h2 id="guide-title">Replay guide</h2><div class="spacer"></div><button id="close" class="plain" data-icon="close" aria-label="Close"></button></div>
+  <p>Explore a two-minute synthetic signal recording. No radio, network connection or real measurements are involved.</p>
+  <h3>Read the plots</h3>
+  <p>The spectrum shows one frame. Peak hold adds the maximum observed in each bin up to that frame. Seeking backward also rewinds the maximum.</p>
+  <p>Brighter waterfall colors indicate higher relative power. Newest frames are at the top. Amber hatching marks missing frames. Empty history before the start has no data.</p>
+  <p>Track miniatures show the last 25 seconds of relative power at each center, except the drifting tone, which shows its changing frequency. Each uses its own vertical scale.</p><h3>Inspect and navigate</h3>
+  <p>Click the spectrum to pin a bin or click the waterfall to select a bin and time. Select a track to follow its simulated center, even during quiet intervals. Export CSV saves the selected frame with UTC time and bin frequencies in Hz.</p>
+  <p><kbd>Space</kbd> Play or pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Step frames, or move by bin when focused on a plot. <kbd>↑</kbd> <kbd>↓</kbd> Step time on a plot.</p>
+</dialog>
+</body></html>

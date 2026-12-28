@@ -1,0 +1,461 @@
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const { frames, signals, startMs, stepMs, lowHz, binHz } = Replay.generate();
+  const count = frames.length,
+    bins = frames[0].length,
+    history = 120;
+  const colors = ["#74ebd5", "#ffbe72", "#b69aff", "#78bcff"];
+  const labels = ["Steady carrier", "Wide burst", "Drifting tone", "Periodic beacon"];
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+  const hz = (bin) => lowHz + bin * binHz;
+  const mhz = (bin) => (hz(bin) / 1e6).toFixed(4);
+  const utc = (i) => new Date(startMs + i * stepMs).toISOString();
+  const icons = {
+    play: "M6 4L19 12L6 20Z",
+    pause: "M6 5H9V19H6ZM15 5H18V19H15Z",
+    back: "M5 5V19M19 5L8 12L19 19Z",
+    next: "M19 5V19M5 5L16 12L5 19Z",
+    loop: "M4 11V8Q4 5 7 5H20L16 1M20 13V16Q20 19 17 19H4L8 23M20 5L16 9M4 19L8 15",
+    help: "M22 12A10 10 0 1 1 2 12A10 10 0 0 1 22 12M9 9A3 3 0 1 1 13 12Q12 12.5 12 14M12 17V17.2",
+    close: "M6 6L18 18M18 6L6 18",
+    download: "M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
+    pointer: "M4 3L10 20L13 13L20 10Z",
+    plus: "M5 12H19M12 5V19",
+    minus: "M5 12H19",
+  };
+  function icon(el, key) {
+    el.innerHTML =
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+      icons[key] +
+      '"/></svg>';
+  }
+  document.querySelectorAll("[data-icon]").forEach((el) => icon(el, el.dataset.icon));
+  const state = {
+    frame: 326,
+    track: 1,
+    bin: 250,
+    zoom: 1,
+    hold: false,
+    loop: false,
+    playing: false,
+  };
+  const tracks = signals.map((s, i) => {
+    const el = document.createElement("button");
+    el.className = "track";
+    el.title = i === 2 ? "Recent center frequency" : "Recent relative power at center";
+    el.style.setProperty("--accent", colors[i]);
+    el.innerHTML =
+      "<i></i><div><b>" +
+      labels[i] +
+      "</b><small></small></div><canvas aria-hidden='true'></canvas>";
+    el.onclick = () => {
+      state.track = i;
+      render();
+      announce();
+    };
+    $("tracks").append(el);
+    return el;
+  });
+
+  // Cache cumulative maxima so reverse seeks cannot preserve future measurements.
+  const maxima = [];
+  let maxRow = new Float32Array(bins).fill(-Infinity);
+  const samples = document.createElement("canvas");
+  samples.width = bins;
+  samples.height = count;
+  const pixels = samples.getContext("2d");
+  const bitmap = pixels.createImageData(bins, count);
+  const palette = [
+    [16, 21, 48],
+    [37, 54, 133],
+    [80, 99, 210],
+    [35, 157, 226],
+    [57, 237, 207],
+    [255, 234, 133],
+    [255, 244, 203],
+  ];
+  frames.forEach((row, i) => {
+    if (row) {
+      maxRow = maxRow.map((v, j) => Math.max(v, row[j]));
+      row.forEach((value, j) => {
+        const stop = clamp((value + 105) / 80, 0, 1) * 6;
+        const a = Math.min(5, Math.floor(stop));
+        const offset = ((count - 1 - i) * bins + j) * 4;
+        for (let k = 0; k < 3; k++)
+          bitmap.data[offset + k] =
+            palette[a][k] + (palette[a + 1][k] - palette[a][k]) * (stop - a);
+        bitmap.data[offset + 3] = 255;
+      });
+    }
+    maxima.push(maxRow);
+  });
+  pixels.putImageData(bitmap, 0, 0);
+
+  function surface(el) {
+    const w = el.clientWidth,
+      h = el.clientHeight,
+      scale = Math.min(devicePixelRatio, 2);
+    if (el.width !== Math.round(w * scale) || el.height !== Math.round(h * scale)) {
+      el.width = Math.round(w * scale);
+      el.height = Math.round(h * scale);
+    }
+    const c = el.getContext("2d");
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.font = "12px Consolas,monospace";
+    c.textBaseline = "middle";
+    return { c, w, h };
+  }
+  function line(c, x, y, x2, y2, color, width = 1) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x2, y2);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+  function text(c, value, x, y, align = "center", color = "#9baec4") {
+    c.fillStyle = color;
+    c.textAlign = align;
+    c.fillText(value, x, y);
+  }
+  function windowFor(el) {
+    const left = el.clientWidth < 500 ? 36 : 46,
+      top = 10;
+    const width = el.clientWidth - left - 12,
+      height = el.clientHeight - top - 33;
+    const span = bins / state.zoom;
+    const start = clamp(Math.round(state.bin - span / 2), 0, bins - span);
+    const x = (b) => left + (width * (b - start)) / span;
+    return { left, top, width, height, span, start, x };
+  }
+  function plot(el, water) {
+    const { c, w, h } = surface(el);
+    const { left, top, width, height, span, start, x } = windowFor(el);
+    const row = frames[state.frame],
+      right = left + width,
+      bottom = top + height;
+    const y = (value) => top + (height * (-20 - value)) / 90;
+    const tickCount = w < 310 && state.zoom > 1 ? 1 : w < 500 ? 2 : w < 900 ? 4 : 8;
+    c.fillStyle = "#0b121e";
+    c.fillRect(left, top, width, height);
+    if (water) {
+      const rows = Math.min(state.frame + 1, history);
+      c.imageSmoothingEnabled = false;
+      c.drawImage(
+        samples,
+        start,
+        count - 1 - state.frame,
+        span,
+        rows,
+        left,
+        top,
+        width,
+        (height * rows) / history,
+      );
+      for (let r = 0; r < rows; r++) {
+        if (frames[state.frame - r]) continue;
+        const yy = top + (r * height) / history;
+        c.fillStyle = "#473429";
+        c.fillRect(left, yy, width, height / history);
+        c.save();
+        c.beginPath();
+        c.rect(left, yy, width, height / history);
+        c.clip();
+        for (let j = left; j < right - 4; j += 8)
+          line(c, j, yy + height / history, j + 4, yy, "#ffbd6a");
+        c.restore();
+      }
+      for (let t = 0; t <= 30; t += 10) {
+        const yy = top + (t * height) / 30;
+        text(c, t ? "−" + t + "s" : "0s", left - 7, yy, "right");
+        line(c, left, yy, right, yy, "#ffffff23");
+      }
+    } else {
+      for (let db = -20; db >= -110; db -= 15) {
+        text(c, String(db), left - 7, y(db), "right");
+        line(c, left, y(db), right, y(db), "#233045");
+      }
+    }
+    for (let j = 0; j <= tickCount; j++) {
+      const b = start + (j * span) / tickCount,
+        xx = x(b);
+      line(c, xx, top, xx, bottom, water ? "#ffffff28" : "#233045");
+      const val = (hz(b) / 1e6).toFixed(state.zoom === 1 ? 0 : 4);
+      text(
+        c,
+        val + (j === tickCount ? " MHz" : ""),
+        xx,
+        bottom + 17,
+        j === 0 ? "left" : j === tickCount ? "right" : "center",
+      );
+    }
+    c.save();
+    c.beginPath();
+    c.rect(left, top, width, height);
+    c.clip();
+    const cursor = x(state.bin);
+    if (!water && row) {
+      function trace(data, stroke, fill) {
+        c.beginPath();
+        for (let j = start; j < start + span; j++) c.lineTo(x(j), y(data[j]));
+        c.lineTo(right, y(data[start + span - 1]));
+        c.strokeStyle = stroke;
+        c.lineWidth = 1.45;
+        c.stroke();
+        if (fill) {
+          const fade = c.createLinearGradient(0, top, 0, bottom);
+          fade.addColorStop(0, "#5bffda72");
+          fade.addColorStop(1, "#48e5c608");
+          c.lineTo(right, bottom);
+          c.lineTo(left, bottom);
+          c.fillStyle = fade;
+          c.fill();
+        }
+      }
+      if (state.hold) trace(maxima[state.frame], "#ffc46b", false);
+      trace(row, "#61eed2", true);
+      signals.forEach((s, i) => {
+        const b = s.binAt(state.frame),
+          xx = x(b);
+        if (!s.activeAt(state.frame) || b < start || b >= start + span) return;
+        c.fillStyle = colors[i];
+        c.beginPath();
+        c.arc(xx, y(row[b]), 3.4, 0, Math.PI * 2);
+        c.fill();
+      });
+    } else if (!water)
+      text(
+        c,
+        "Missing frame · No samples",
+        left + width / 2,
+        top + height / 2,
+        "center",
+        "#ffc46b",
+      );
+    if (row || water) {
+      c.setLineDash([4, 4]);
+      line(c, cursor, top, cursor, bottom, "#efffffcd");
+      if (!water) {
+        c.setLineDash([]);
+        c.beginPath();
+        c.arc(cursor, y(row[state.bin]), 5, 0, 2 * Math.PI);
+        c.strokeStyle = "white";
+        c.lineWidth = 1.7;
+        c.stroke();
+        const label = mhz(state.bin) + " MHz",
+          box = c.measureText(label).width + 18;
+        const xx = cursor + box + 10 > right ? cursor - box - 9 : cursor + 9;
+        c.fillStyle = "#203e47";
+        c.fillRect(xx, top + 4, box, 22);
+        text(c, label, xx + box / 2, top + 15, "center", "#9cfce9");
+      }
+    }
+    c.restore();
+  }
+  function spark(el, s, i) {
+    const { c, w, h } = surface(el);
+    const lineColor = colors[i];
+    c.beginPath();
+    let last = false;
+    for (let j = 0; j < 100; j++) {
+      const f = state.frame - 99 + j,
+        row = frames[f];
+      if (!row) {
+        last = false;
+        continue;
+      }
+      const v = row[s.binAt(f)];
+      const ratio = i === 2 ? (s.binAt(f) - 360) / 80 : i === 0 ? (v + 42) / 2.7 : (v + 105) / 85;
+      const xx = (j * w) / 100,
+        yy = h - 3 - ratio * (h - 5);
+      if (last) c.lineTo(xx, yy);
+      else c.moveTo(xx, yy);
+      last = true;
+    }
+    c.strokeStyle = lineColor;
+    c.lineWidth = 1.5;
+    c.stroke();
+  }
+  function overview() {
+    const { c, w, h } = surface($("overview"));
+    const size = w / count;
+    frames.forEach((row, i) => {
+      const v = row ? signals.reduce((total, s) => total + (row[s.binAt(i)] + 105) / 320, 0) : 1;
+      const height = clamp(v * h, 2, h);
+      c.fillStyle = !row ? "#ffc46b" : i <= state.frame ? "#54c9b7" : "#40536b";
+      c.fillRect(i * size, (h - height) / 2, Math.max(1, size * 0.72), height);
+    });
+  }
+
+  function render() {
+    const i = state.frame,
+      row = frames[i],
+      s = signals[state.track];
+    if (s) state.bin = s.binAt(i);
+    $("tracking").textContent = s ? "Following " + s.name.toLowerCase() : "Pinned bin";
+    $("frequency").textContent = mhz(state.bin);
+    $("power").textContent = row ? row[state.bin].toFixed(1) + " dB" : "No data";
+    $("notice").textContent = !row
+      ? "Missing frame · Power unavailable"
+      : s && !s.activeAt(i)
+        ? "Quiet interval · Showing noise floor"
+        : "";
+    $("bin").textContent = state.bin;
+    $("seek").value = i;
+    $("stamp").textContent = utc(i).slice(11, 23) + " UTC";
+    $("elapsed").textContent = new Date(i * stepMs).toISOString().slice(14, 19);
+    $("seek").setAttribute("aria-valuetext", $("stamp").textContent);
+    $("frame").textContent =
+      "Frame " + (i + 1) + " / " + count + "   ·   " + utc(i).slice(0, 10) + " UTC";
+    $("export").disabled = !row;
+    $("reset").textContent = state.zoom + "×";
+    $("out").disabled = state.zoom === 1;
+    $("in").disabled = state.zoom === 8;
+    tracks.forEach((el, j) => {
+      el.setAttribute("aria-pressed", j === state.track);
+      el.querySelector("small").textContent = mhz(signals[j].binAt(i)) + " MHz";
+      spark(el.querySelector("canvas"), signals[j], j);
+    });
+    plot($("spectrum"), false);
+    plot($("waterfall"), true);
+    overview();
+  }
+  let timer;
+  function pause() {
+    clearInterval(timer);
+    state.playing = false;
+    icon($("play"), "play");
+    $("play").title = "Play";
+    $("play").setAttribute("aria-label", "Play");
+  }
+  function play() {
+    if (state.playing) {
+      pause();
+      return;
+    }
+    if (state.frame === count - 1) state.frame = 0;
+    state.playing = true;
+    icon($("play"), "pause");
+    $("play").title = "Pause";
+    $("play").setAttribute("aria-label", "Pause");
+    render();
+    schedule();
+  }
+  function schedule() {
+    clearInterval(timer);
+    timer = setInterval(
+      () => {
+        if (state.frame === count - 1) {
+          if (!state.loop) {
+            pause();
+            return;
+          }
+          state.frame = 0;
+        } else state.frame++;
+        render();
+      },
+      stepMs / Number($("rate").value),
+    );
+  }
+  function announce() {
+    $("spoken").textContent =
+      mhz(state.bin) + " MHz, " + $("power").textContent + ", " + $("stamp").textContent;
+  }
+  function seek(i) {
+    pause();
+    state.frame = clamp(i, 0, count - 1);
+    render();
+    announce();
+  }
+  $("play").onclick = play;
+  $("back").onclick = () => seek(state.frame - 1);
+  $("next").onclick = () => seek(state.frame + 1);
+  $("gap").onclick = () => seek(frames.indexOf(null));
+  $("seek").oninput = (e) => seek(Number(e.target.value));
+  $("rate").onchange = () => {
+    if (state.playing) schedule();
+  };
+  for (const key of ["hold", "loop"])
+    $(key).onclick = () => {
+      state[key] = !state[key];
+      $(key).setAttribute("aria-pressed", state[key]);
+      render();
+    };
+  $("in").onclick = () => {
+    state.zoom *= 2;
+    render();
+  };
+  $("out").onclick = () => {
+    state.zoom /= 2;
+    render();
+  };
+  $("reset").onclick = () => {
+    state.zoom = 1;
+    render();
+  };
+  $("guide").onclick = () => {
+    pause();
+    $("help").showModal();
+  };
+  $("close").onclick = () => $("help").close();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause();
+  });
+  for (const el of [$("spectrum"), $("waterfall")]) {
+    el.onclick = (e) => {
+      const { left, top, width, height, start, span } = windowFor(el);
+      const dx = e.offsetX - left,
+        dy = e.offsetY - top;
+      if (dx < 0 || dx >= width || dy < 0 || dy >= height) return;
+      const time =
+        el.id === "waterfall" ? state.frame - Math.floor((dy / height) * history) : state.frame;
+      if (time < 0) return;
+      state.track = -1;
+      state.bin =
+        start +
+        Math.min(span - 1, Math.floor((dx / width) * span + (el.id === "spectrum" ? 0.5 : 0)));
+      seek(time);
+    };
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || $("help").open || e.target.matches("input,select"))
+      return;
+    if (e.target.matches("button") && e.code === "Space") return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) play();
+      return;
+    }
+    if (!e.key.startsWith("Arrow")) return;
+    const horizontal = ["ArrowLeft", "ArrowRight"].includes(e.key);
+    const chart = e.target.matches("canvas");
+    if (!chart && !horizontal) return;
+    e.preventDefault();
+    const step = ["ArrowLeft", "ArrowDown"].includes(e.key) ? -1 : 1;
+    if (chart && horizontal) {
+      state.track = -1;
+      pause();
+      state.bin = clamp(state.bin + step, 0, bins - 1);
+      render();
+      announce();
+    } else seek(state.frame + step);
+  });
+  $("export").onclick = () => {
+    const i = state.frame,
+      row = frames[i];
+    if (!row) return;
+    const lines = ["source,frame_index,utc,frequency_hz,relative_db"];
+    row.forEach((v, j) => lines.push(["synthetic-v1", i, utc(i), hz(j), v.toFixed(4)].join(",")));
+    const url = URL.createObjectURL(new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sentinel-synthetic-" + i + ".csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+  const observer = new ResizeObserver(render);
+  for (const el of [$("spectrum"), $("waterfall"), $("overview")]) observer.observe(el);
+  render();
+})();
