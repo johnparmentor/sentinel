@@ -103,9 +103,8 @@ def commit(db, stamp, rows, phase):
 
 def history(db):
     # One point per hour, including coverage and total candidate groups.
-    end = last(db)
-    if end is None:
-        return dict(hours=[], changes=[], minutes=0, ready=0, end=None)
+    # Take the end from the same SQLite snapshot as the observations.
+    end = None
     hours = {}
     changes = []
     count = ready = 0
@@ -113,6 +112,7 @@ def history(db):
             "SELECT stamp,reports,eligible,events,phase FROM minutes ORDER BY stamp DESC"):
         count += 1
         if count == 1:
+            end = stamp
             ready = eligible
         point = hours.setdefault(stamp // 3600 * 3600, [0, 0, 0])
         point[0] += reports
@@ -124,6 +124,53 @@ def history(db):
                 changes.append(dict(event, stamp=stamp, phase=phase, replay=stamp > end-DAY))
     return dict(hours=[[t, *hours[t]] for t in sorted(hours)], changes=changes,
                 minutes=count, ready=ready, end=end)
+
+
+def window_coverage(db, now):
+    """Check the last 10,080 closed UTC minutes independently of archive bounds."""
+    stop = int(now) // 60 * 60
+    start = stop - WEEK
+    row = db.execute("""
+        SELECT min(stamp), max(stamp), count(*), coalesce(sum(reports), 0)
+        FROM minutes WHERE stamp >= ? AND stamp < ?
+    """, (start, stop)).fetchone()
+    first, last_stamp, count, reports = row
+    return dict(start=start, stop_exclusive=stop, expected_minutes=WEEK//60,
+                leading_gap=(first-start)//60 if count else None,
+                trailing_gap=(stop-last_stamp)//60-1 if count else None,
+                missing_minutes=WEEK//60-count, missing_reports=WEEK-reports)
+
+
+def audit(db):
+    """Report retention and gaps without reading individual power values."""
+    rows = db.execute("""
+        SELECT stamp, reports, eligible, phase, replay.stamp IS NOT NULL
+        FROM minutes LEFT JOIN replay USING(stamp)
+        UNION ALL
+        SELECT stamp, NULL, NULL, NULL, 1 FROM replay
+        WHERE NOT EXISTS (SELECT 1 FROM minutes WHERE minutes.stamp = replay.stamp)
+        ORDER BY 1
+    """).fetchall()
+    if not rows:
+        return dict(minutes=0)
+    first, end = rows[0][0], rows[-1][0]
+    if any(t % 60 or type(n) is not int or not 1 <= n <= 60 or
+           type(ready) is not int or not 0 <= ready <= 256 or
+           phase not in ("startup", "none") for t, n, ready, phase, _ in rows):
+        raise ValueError("invalid archive metadata")
+    span = (end - first) // 60 + 1
+    total = sum(n for _, n, *_ in rows)
+    gaps = [(b[0] - a[0]) // 60 - 1 for a, b in zip(rows, rows[1:])]
+    return dict(first=first, end=end, minutes=len(rows), span=span,
+                missing_minutes=span-len(rows), longest_gap=max(gaps, default=0),
+                partial_minutes=sum(n < 60 for _, n, *_ in rows),
+                reports=total, missing_reports=span * 60 - total,
+                compared_minutes=sum(r[2] > 0 for r in rows),
+                startup_warning_minutes=sum(r[3] == "startup" for r in rows),
+                replay_minutes=sum(r[4] for r in rows),
+                replay_mismatches=sum(bool(r[4]) != (r[0] > end - DAY) for r in rows),
+                page_bytes=db.execute("PRAGMA page_size").fetchone()[0] *
+                           db.execute("PRAGMA page_count").fetchone()[0])
 
 
 def recording(db, stamp):

@@ -24,10 +24,10 @@ The target refused a competing session, preserved partial readings after interru
 
 ## Private history verification
 
-The first end-to-end trial reopened a 35-report capture offline. Its 8,960 power values matched the receiver snapshot. The bin counts, occupancy, peak times and trace exports matched independent calculations across the full session, the first 30 seconds and the final five seconds. The capture carried a PLL warning. These checks establish replay fidelity only. The reliability and release-candidate trials remain open.
+The first end-to-end trial reopened a 35-report capture offline. Its 8,960 power values matched the receiver snapshot. The bin counts, occupancy, peak times and trace exports matched independent calculations across the full session, the first 30 seconds and the final five seconds. The capture carried a PLL warning. These checks establish replay fidelity only. See the [qualification procedure](docs/qualification.md) for the release trials and evidence requirements.
 
 ## When 1.0 is finished
 
 All rows above must have recorded results. Publish a protected immutable release with source, portable demo and checksums. Verify a clean download, restore the source backup in isolation and recheck the résumé link and public explanation against the release. Record limitations and any failed checks in the release notes. A working web demo alone does not close 1.0.
 
-The release covers bounded receive-only power measurements. Continuous recording, public live RF, audio or payload decoding, emitter identification, remote tuning, calibrated field strength and arbitrary hardware support are outside this scope. Keep the website, receiver and deployment tooling independently maintainable.
+The release covers receive-only power measurements, including rolling summaries and a bounded per-second archive. Continuous raw IQ recording, public live RF, audio or payload decoding, emitter identification, remote tuning, calibrated field strength and arbitrary hardware support are outside this scope. Keep the website, receiver and deployment tooling independently maintainable.

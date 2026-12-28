@@ -113,7 +113,7 @@ def feed():
                 packet = dict(phase=phase, samples=[r for r in rows if previous is None or r[0]>previous])
                 if previous is None or stamp != end:
                     packet["history"] = store.history(db)
-                    end = stamp
+                    end = packet["history"]["end"]
                 print(json.dumps(packet, separators=(",", ":"), allow_nan=False), flush=True)
                 previous = rows[-1][0]
             time.sleep(0.5)
@@ -125,6 +125,13 @@ def main():
         run(args[1])
     elif args == ["feed"]:
         feed()
+    elif args == ["audit"]:
+        with closing(store.connect(DB, True)) as db:
+            db.execute("BEGIN")
+            now = time.time()
+            report = store.audit(db)
+            report["week"] = store.window_coverage(db, now)
+            print(json.dumps(report, allow_nan=False))
     elif args == ["status"]:
         with closing(store.connect(DB, True)) as db:
             print(json.dumps(store.history(db), allow_nan=False))

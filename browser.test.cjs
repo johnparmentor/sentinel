@@ -392,6 +392,25 @@ for (const [file, width, height] of [
       assert.equal(await get("seek").inputValue(), "384");
       assert.equal(await read("frequency"), "907.4750");
     }
+    await click("toResearch");
+    await get("casePlot").waitFor({ state: "visible" });
+    for (const [i, active, missing] of [[0, 2, 0], [1, 6, 0], [2, 4, 1], [3, 60, 0]]) {
+      await page.locator("#studies button").nth(i).click();
+      const minutes = await csvRows("caseExport");
+      assert.equal(minutes.length, 60);
+      assert.equal(minutes.filter((r) => r[5] === "1").length, active);
+      assert.equal(minutes.filter((r) => r[5] === "").length, missing);
+      assert(minutes.every((r) => r[0] === "synthetic-research-v1"));
+      if (i === 0) {
+        assert.equal(minutes[37][6], "new");
+        assert.equal(minutes[38][6], "stronger");
+      }
+      if (i === 1) assert.match(await read("facts"), /10 min/);
+      if (i === 2) assert.match(await read("caseReadout"), /Missing observation/);
+      if (i === 3) assert.equal(await read("caseRank"), "No ranked change");
+    }
+    await click("toReplay");
+    await get("spectrum").waitFor({ state: "visible" });
     assert.deepEqual(errors, []);
   });
 }
