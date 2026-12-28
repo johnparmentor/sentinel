@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 preview 1
+
+- Explore four synthetic signal histories with the same ranking and recurrence logic as the private monitor.
+- Inspect individual minutes and download the evidence as CSV. Switch between the hour-long study and the separate two-minute replay.
+- Rebuild the public data from a temporary synthetic archive. No collector or reader update is required.
+
 ## 0.8.0 preview 1
 
 - Find returns after quiet minutes and equally spaced activity starts in private receiver history.

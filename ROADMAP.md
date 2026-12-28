@@ -13,6 +13,7 @@ The first stable release answers a narrow question. **When did power rise in a f
 | 0.6 · Compare | Order two private sessions by UTC, distinguish new candidates from stronger signals, require sustained rises, preserve gaps and warnings, and verify event navigation and CSV evidence independently. |
 | 0.7 · Monitor | Run continuous receive-only collection with private bounded history. Check baseline warm-up, coverage gaps, sustained changes, archive rollover, service restart, export and offline replay. |
 | 0.8 · Investigation | Verify ranked changes beyond the latest 100 events, recurring activity, breaks in coverage, timeline evidence and private exports. |
+| 0.9 · Public research | Demonstrate burst ranking, regular pulses, interrupted coverage and a steady carrier. Verify the generated fixture, exports, replay navigation and résumé link over HTTPS without exposing the private receiver. |
 | 1.0 release candidate | Repeat three full two-minute sessions on the target, including one after an interrupted run. Compare independent calculations with exported results. Document prerequisites, clean setup, troubleshooting, recovery and privacy. Run offline tests and hosted x64 and ARM64 checks from the release revision. |
 
 ## Research and receiver verification
