@@ -4,7 +4,7 @@ From a trusted checkout run `python -ESBs listen.py user@host --seconds 60` usin
 
 This adapter targets an already provisioned Linux receiver. It requires a verified host key, an authenticated SSH agent, an existing trusted operator with noninteractive systemd-run access, systemd with --expand-environment support, usbutils, util-linux and rtl_power 2.0.2. Do not grant general sudo rights to make this example work. The command in listen.py is the full host contract. Review it before use.
 
-The host must have one matching RTL2838, a dedicated sentinel-spectrum user, a udev rule binding the selected serial and USB topology to the sentinel-spectrum group and systemd receiver alias, the two precreated lock files and an idle spectrum worker. The transient service runs with a closed device policy, private network and read-only system files. It never starts the legacy worker or writes to its catalog.
+The host must have one matching RTL2838, a dedicated sentinel-spectrum user, a udev rule binding the selected serial and USB topology to the sentinel-spectrum group and systemd receiver alias, the two precreated lock files and an idle spectrum worker. The transient service runs with a closed device policy, private network and read-only system files. Keep other receiver workers idle and their data stores isolated during capture.
 
 The [continuous monitor](monitor.md) holds the receiver lease. Use --monitor while it is running. A timed capture needs that lease to be free.
 
