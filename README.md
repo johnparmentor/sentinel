@@ -10,6 +10,24 @@
 
 ![SENTINEL paused on a wide burst and a drifting tone](docs/dashboard.png)
 
+## Compare two recordings
+
+In the portable dashboard, choose **Open recordings** and select two JSON files in either order. Or open one, then choose **Compare with…** to add another. The earlier recording becomes the reference and the later one opens for inspection. Times must not overlap. The receiver grid and report cadence must match. Use the same antenna and placement.
+
+The public **Compare** example uses the first 30 seconds of the simulation as its reference. Select **New candidates**, then choose a row to jump to a peak. The drifting tone enters a previously quiet frequency. This shows why a new frequency does not establish a new transmitter.
+
+- Blue and mint show the highest relative levels in each bin, earlier and later. Click the graph or use arrow keys for exact counts. Amber marks insufficient data.
+- **New candidate** means the earlier relative peak was below the selected minimum. **Stronger** means it had already reached that level. Results count events, so a frequency can appear repeatedly.
+- **Bins CSV** includes every bin. **Changes CSV** follows the selected category and includes the raw change from the earlier maximum and the shift in the band median. Both exports contain UTC times and diagnostics. Keep measured exports private.
+
+### How comparison works
+
+Each frame is centered on the median of frequencies present in every observed frame of both recordings. At least half the grid must be shared. An eligible bin needs eight readings and 80% coverage of saved slots on each side. Partial recordings can qualify. Check the requested durations and warnings before drawing conclusions.
+
+The later relative level must reach all three limits — the selected minimum, the earlier relative maximum plus 1 dB, and the earlier relative median plus the larger of the minimum or six scaled median absolute deviations. The raw sample must also beat its earlier raw maximum by at least 1 dB. Two consecutive qualifying samples at the same bin are required. Gaps break persistence. Adjacent qualifying bins are grouped within each category. The ranking uses the relative rise above the earlier median.
+
+This screens for localized changes. Common gain shifts are reduced, but antenna changes, drift and interference can still produce candidates. Short bursts, broadband shifts and weak returns can be missed. A longer baseline has more chances to include a rare peak.
+
 ## Investigate a change
 
 Open **Anomalies** and select the strongest candidate to pause at its peak. The small plot shows positive rises above that bin’s median. Mint marks the event, white its peak and amber a gap. Use **Occupancy** to see what happened before and after. **Candidates CSV** includes the full ranked list, including entries beyond the first 100 shown.
@@ -21,7 +39,7 @@ For each bin with at least eight observations, the baseline is the session media
 ## Replay a private recording
 
 1. In the [local receiver viewer](docs/receiver.md), choose **Save recording** after capture ends. Saving earlier takes a partial snapshot. Keep the resulting JSON private.
-2. Open the portable **SENTINEL.html** or local **index.html** and choose **Open recording**. No receiver, network or upload is required for replay. The public portfolio demo continues to use synthetic data.
+2. Open the portable **SENTINEL.html** or local **index.html** and choose **Open recordings**. No receiver, network or upload is required for replay. The public portfolio demo continues to use synthetic data.
 3. Select a frequency in the 98–100 MHz spectrum. Use **Occupancy** for the entire recording or a 30-second window, including a shorter final window. **Find peak** selects the earliest maximum. **View in replay** jumps there. **Events** lists intervals at the shared threshold, initially 6 relative dB for recordings.
 4. **Back to demo** resets playback and thresholds. CSV exports use the source label `rtl_power-v2` (or `rtl_power-v1` for earlier files) for recordings. Keep the original JSON for settings and warnings. CSV files are analysis outputs and cannot be reopened as sessions.
 
@@ -73,7 +91,7 @@ Power values are uncalibrated relative dB. Track labels describe generated featu
 The runtime uses plain JavaScript and Canvas. The generator in `replay.js` is independent of the presentation in `dashboard.js`. The generator and portable build use Node.js built-ins only.
 
 ```sh
-node --test anomalies.test.cjs recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
+node --test compare.test.cjs anomalies.test.cjs recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
 node pack.cjs
 ```
 

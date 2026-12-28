@@ -314,10 +314,83 @@ for (const [file, width, height] of [
         );
         assert.equal(await read("power"), "9.00 dB");
       }
+      const makeRecording = (start, second) => {
+        const rows = Array.from({ length: second ? 15 : 12 }, (_, i) => {
+          const row = Array(256).fill(second ? 17 : 2);
+          // The later receiver has a uniform +15 dB gain shift.
+          row[12] += 10;
+          if (second) {
+            if (i === 1 || i === 2) row[12] += 12;
+            if (i === 4 || i === 5) row[21] += 18;
+            if (i === 6) row[32] += 80;
+            row[51] += 42;
+          } else if (i < 4) row[51] = null;
+          return row;
+        });
+        const body = require("./recording.js").encode(
+          {
+            rows,
+            start,
+            warnings: second ? [] : ["Tuner reported PLL unlock. Frequency accuracy unverified."],
+            phase: second ? "none" : "startup",
+            state: "Capture ended",
+            age: 0.1,
+          },
+          rows.length,
+        );
+        return { name: start + ".json", mimeType: "application/json", buffer: Buffer.from(body) };
+      };
+      const earlier = makeRecording(1800000000, false);
+      const later = makeRecording(1800000012, true);
+      const selectFiles = (files) => get("file").setInputFiles(files);
+      await selectFiles([later, earlier]);
+      await get("comparison").waitFor({ state: "visible", timeout: 4000 });
+      assert.match(await read("compareQuality"), /before first report/);
+      assert.equal(await page.locator("#changeList button").count(), 2);
+      assert(await get("comparison").evaluate((el) => el.scrollWidth <= el.clientWidth));
+      const binsCSV = await csvRows("comparisonBins");
+      assert.equal(binsCSV.length, 256);
+      assert.equal(binsCSV[51][14], "insufficient");
+      assert.equal(binsCSV[32][14], "quiet");
+      assert.equal(binsCSV[12][14], "stronger");
+      assert.equal(binsCSV[21][14], "new");
+      assert.deepEqual(binsCSV[21].slice(15, 22), ["12", "15", "0", "0", "18", "6", "2"]);
+      await get("changeKind").selectOption("new");
+      const changes = await csvRows("comparisonEvents");
+      assert.equal(changes.length, 1);
+      assert.equal(+changes[0][17], 98000000 + 21 * 7812.5);
+      assert.equal(Date.parse(changes[0][16]), 1800000016000);
+      await get("changePlot").press("Home");
+      assert.equal(await get("changePlot").getAttribute("aria-valuenow"), "0");
+      await page.locator("#changeList button").first().click();
+      assert.equal(await read("bin"), "21");
+      assert.equal(await get("seek").inputValue(), "4");
+      assert.equal(await read("power"), "35.00 dB");
+      await click("compare");
+      await get("changeFloor").selectOption("20");
+      assert(await get("comparisonEvents").isDisabled());
+      await click("closeCompare");
+      await selectFiles([earlier, makeRecording(1800000005, true)]);
+      await get("fileError").waitFor({ state: "visible", timeout: 4000 });
+      assert.equal(await read("power"), "35.00 dB");
+      await selectFiles(earlier);
+      await page.waitForFunction(() =>
+        document.getElementById("compare").textContent.includes("with"),
+      );
+      const choose = page.waitForEvent("filechooser");
+      await click("compare");
+      await (await choose).setFiles(later);
+      await get("comparison").waitFor({ state: "visible", timeout: 4000 });
+      await click("closeCompare");
       await click("demo");
       assert.equal(await read("frequency"), "905.1250");
       await get("spectrum").press("ArrowRight");
       assert.equal(await read("bin"), "251");
+      await click("compare");
+      await get("changeKind").selectOption("new");
+      await page.locator("#changeList button").first().click();
+      assert.equal(await get("seek").inputValue(), "384");
+      assert.equal(await read("frequency"), "907.4750");
     }
     assert.deepEqual(errors, []);
   });

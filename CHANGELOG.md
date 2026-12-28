@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 preview 1
+
+- Compare two recordings offline or try the time-window example in the simulation.
+- Inspect relative peaks, filter new and stronger candidates, jump into replay and export supporting evidence.
+- Check coverage, consecutive hits and raw power alongside changes relative to the band median.
+
 ## 0.5.0 preview 1
 
 - Added ranked power-rise candidates with local baselines, time plots, peak navigation and CSV evidence.

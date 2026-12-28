@@ -24,7 +24,7 @@ jobs:
           python3 -ESBs -m unittest test_power test_listen test_health test_recovery
           node --check radio.js
           node --version
-          node --test anomalies.test.cjs recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
+          node --test compare.test.cjs anomalies.test.cjs recording.test.cjs measured.test.cjs replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
           node pack.cjs
           sha256sum dist/SENTINEL.html
       - name: Check portable dashboard in Chrome

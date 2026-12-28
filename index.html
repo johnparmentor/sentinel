@@ -12,6 +12,8 @@
   <script defer src="events.js"></script>
   <script defer src="anomalies.js"></script>
   <script defer src="occupancy.js"></script>
+  <script defer src="compare.js"></script>
+  <script defer src="comparison.js"></script>
   <script defer src="history.js"></script>
   <script defer src="dashboard.js"></script>
 </head>
@@ -26,11 +28,12 @@
 </div></header>
 <main class="wrap">
   <div class="recording">
-    <input id="file" type="file" accept=".json,application/json" hidden>
+    <input id="file" multiple type="file" accept=".json,application/json" hidden>
+    <button id="compare" aria-haspopup="dialog">Compare</button>
     <button id="find" aria-haspopup="dialog">Anomalies</button>
-    <button id="load">Open recording</button>
+    <button id="load">Open recordings</button>
     <button id="demo" hidden>Back to demo</button>
-    <span id="origin">Private JSON · Up to 1 MiB · Opens locally</span>
+    <span id="origin">One or two private JSON files · 1 MiB each</span>
     <span id="fileError" role="alert"></span>
   </div>
   <div class="intro">
@@ -132,6 +135,23 @@
     <button id="peak">Find peak</button>
     <button id="inspect">View in replay</button>
   </div>
+</dialog>
+<dialog id="comparison" aria-labelledby="compareTitle">
+  <div class="toolbar"><h2 id="compareTitle">Compare recordings</h2><div class="spacer"></div><button id="closeCompare" class="plain" data-icon="close" aria-label="Close comparison"></button></div>
+  <div class="pair"><div><b>Earlier</b><span id="earlier"></span></div><div><b>Later</b><span id="later"></span></div></div>
+  <p id="compareQuality"></p>
+  <div class="filters">
+    <label>Minimum rise (dB)<select id="changeFloor"><option>1</option><option>3</option><option selected>6</option><option>10</option><option>20</option></select></label>
+    <label>Show<select id="changeKind"><option value="all">All changes</option><option value="new">New candidates</option><option value="stronger">Stronger</option></select></label>
+    <button id="comparisonBins">Bins CSV</button><button id="comparisonEvents">Changes CSV</button>
+  </div>
+  <p id="changeCount" role="status"></p>
+  <h3>Peak relative to the band median · dB</h3>
+  <canvas id="changePlot" tabindex="0" role="slider" aria-label="Inspect a frequency with arrow keys" aria-valuemin="0"></canvas>
+  <p id="changeDetail"></p>
+  <div id="changeList"></div>
+  <p>Choose a row to inspect the later peak. A new candidate stayed below the selected cutoff earlier. Stronger means it had already reached that cutoff. Both require two consecutive hits above the earlier peak and noise allowance, plus a raw increase of at least 1 dB over the earlier maximum. Amber marks insufficient coverage.</p>
+  <p>A frequency shift, antenna change or interference can also produce a candidate. The comparison cannot identify a transmitter.</p>
 </dialog>
 <dialog id="findings" aria-labelledby="findTitle">
   <div class="toolbar"><h2 id="findTitle">Unusual power rises</h2>
