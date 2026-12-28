@@ -4,11 +4,11 @@ Use an isolated checkout of the candidate and a [provisioned host](receiver.md).
 
 ## RC 1 evidence
 
-Three timed receiver runs each produced 120 consecutive one-second reports. During the first run a second availability check reported busy. Between the first and second runs a deliberate cancellation preserved five reports from a requested 20 seconds and marked the result incomplete. Idle was confirmed after each attempt. The timed receiver and viewer code matched the 0.9 preview.
+Three timed receiver runs each produced 120 consecutive one-second reports. During the first run a second availability check reported busy. Between the first and second runs a deliberate cancellation preserved five reports from a requested 20 seconds and marked the result incomplete. Idle was confirmed after each attempt.
 
 The browser exported all four sessions as version 2 JSON and CSV. An independent calculation checked 93,440 power slots and all 1,024 per-bin occupancy and peak results after offline import, including the partial session. The selected bin histories also matched. A startup PLL diagnostic appeared on each run. No independent calibration reference was available.
 
-The host timer resumed the monitor without changing its boot enablement. The planned monitoring gap is excluded from the new trial by starting the week after recovery. The legacy service stayed active. Synthetic archive rollover passed. A full hardware week is still pending. The results above cover service recovery, not a host reboot.
+The host timer resumed the monitor without changing its boot enablement. The seven-day observation window starts after recovery. Other host services stayed active. Synthetic archive rollover passed. A full hardware week is still pending. These checks cover service recovery.
 
 ## Rebuild and reproduce
 
@@ -28,7 +28,7 @@ DEVICE is the reviewed USB node described in [monitor provisioning](monitor.md).
 
 ## Receiver interruption and resumption
 
-Use an attended maintenance window for the single receiver. Expect a gap in the monitoring archive. Confirm the legacy service is healthy, the spectrum worker and timed unit are inactive, the private monitor is advancing and its enabled state is known. Leave the boot policy unchanged.
+Use an attended maintenance window for the single receiver. Expect a gap in the monitoring archive. Confirm the other host services are healthy, the spectrum worker and timed unit are inactive, the private monitor is advancing and its enabled state is known. Leave the boot policy unchanged.
 
 1. Before pausing, arm a separate one-shot host timer to start only sentinel-monitor.service after the maintenance window. Verify it is active. For an 11-minute fallback on an already running monitor, an administrator can run the following once. Choose an unused timer name.
 
@@ -40,7 +40,7 @@ Use an attended maintenance window for the single receiver. Expect a gap in the 
 2. Stop only sentinel-monitor.service. Before **each** timed run, check remaining time against the full runtime and cleanup deadline. Require an explicit idle result from `python -ESBs listen.py user@host --check`. Stop testing if the state is busy or unknown. Never remove lock files.
 3. Run three separate `--seconds 120` sessions. Confirm a competing check returns busy during acquisition. Between full sessions interrupt a separate short session after valid reports arrive. Check that the partial recording is marked incomplete, then wait for verified idle before continuing. Check for idle after each completed run too.
 4. For each session compare JSON and CSV against the original snapshot. Check every timestamp, bin, value and gap. Reopen the JSON in a standalone offline copy. Recalculate per-bin coverage, threshold hits, occupancy ratios, peak levels and first peak times. Verify the selected trace against the original samples. Keep startup and runtime warnings distinct.
-5. Resume the original monitor even if testing fails. Check for a new service invocation, fresh advancing samples, receiver lease ownership and newly committed data. Only cancel the fallback timer once the monitor has resumed. Verify unchanged boot settings and legacy service state. A normal reboot is outside this test.
+5. Resume the original monitor even if testing fails. Check for a new service invocation, fresh advancing samples, receiver lease ownership and newly committed data. Only cancel the fallback timer once the monitor has resumed. Verify unchanged boot settings and the health of other host services. A normal reboot is outside this test.
 
 ## Sustained monitoring
 
