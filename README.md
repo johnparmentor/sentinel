@@ -1,6 +1,10 @@
 # SENTINEL
 
-An offline spectrum replay dashboard for exploring how synthetic signals change over time. Open **index.html** in a modern browser. No server, account, package install or receiver is needed.
+[Roadmap to 1.0](ROADMAP.md) · [Private radio setup](docs/receiver.md)
+
+**Private receiver** — Run `python -ESBs listen.py user@host` with a provisioned receiver to follow real 98–100 MHz power, inspect a waterfall, measure bin occupancy and export a bounded session. The viewer stays on the local computer.
+
+**Portable demo** — An offline spectrum replay dashboard for exploring how synthetic signals change over time. Open **index.html** in a modern browser. No server, account, package install or receiver is needed.
 
 ![SENTINEL paused on a wide burst and a drifting tone](docs/dashboard.png)
 
@@ -43,7 +47,7 @@ These are threshold crossings in a simulation, not transmitter identifications.
 
 The deterministic `synthetic-v1` fixture starts at 2026-01-01T12:00:00.000Z. It spans two minutes in 480 slots spaced 250 ms apart. Each populated slot contains 640 samples beginning at 902,000,000 Hz with 12,500 Hz spacing. The final bin is 909,987,500 Hz. The upper display edge is 910 MHz. Three missing frames occupy [12:00:37.000, 12:00:37.750) UTC.
 
-Power values are uncalibrated relative dB. Track labels describe generated features. They do not identify real emitters. The dashboard has no radio control, live API, capture import, database connection or telemetry. All state is local to the tab. Reload to reset.
+Power values are uncalibrated relative dB. Track labels describe generated features. They do not identify real emitters. The synthetic replay has no radio control, live API, capture import, database connection or telemetry. All state is local to the tab. Reload to reset.
 
 ## Development
 
@@ -60,7 +64,7 @@ For optional browser regression tests, provide `playwright-core` in the developm
 
 ## Scope
 
-This first standalone milestone exercises synthetic replay and interaction. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
+The receiver and simulation are separate views. Run `python -ESBs -m unittest test_power test_listen` for receiver tests without hardware. It makes no hardware qualification or sustained acquisition claim. Keep real recordings, receiver identifiers, private endpoints and credentials out of examples and bug reports.
 
 ## License
 

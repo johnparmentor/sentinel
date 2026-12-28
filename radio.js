@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+const $ = id => document.getElementById(id);
+const hz = b => 98000000 + b * 7812.5;
+const utc = i => new Date((data.start + i) * 1000).toISOString();
+let data = {rows: [], warnings: []}, bin = 128, frame = 0, follow = true;
+const left = 42;
+function draw(el, history, low, high, level) {
+  const w = el.clientWidth, h = el.clientHeight, scale = devicePixelRatio;
+  el.width = w * scale;
+  el.height = h * scale;
+  const c = el.getContext("2d");
+  c.scale(scale, scale);
+  const width = w - left - 20, height = h - 24;
+  const dx = width / 256, x = b => left + b * dx;
+  const y = v => (high - v) * height / (high - low);
+  c.fillStyle = "#090e16";
+  c.fillRect(left, 0, width, height);
+  c.font = "12px Consolas, monospace";
+  c.textAlign = "center";
+  const n = data.rows.length, dy = height / Math.max(10, n);
+  function line(a,b,d,e,color) {
+    c.strokeStyle = color;
+    c.beginPath(); c.moveTo(a,b); c.lineTo(d,e); c.stroke();
+  }
+  for (let j=0; j<=4; j++) {
+    const yy = height*j/4;
+    c.fillStyle = "#afc3db";
+    c.fillText(history ? "-" + Math.round(yy/dy) + "s" :
+      (high - j*(high-low)/4).toFixed(1), 18, Math.min(height, yy+10));
+    line(left, yy, x(256), yy, "#253141");
+    if (w > 440 || j%2 === 0) c.fillText(hz(j*64)/1e6, x(j*64), h-5);
+  }
+  if (history) {
+    data.rows.forEach((row,i) => {
+      const yy = (n-1-i)*dy;
+      for (let b=0;b<256;b++) {
+        const v = row?.[b];
+        const t = (v-low)/(high-low);
+        c.fillStyle = v == null ? "#ffc46b" : "hsl("+(230-80*t)+" 80% "+(10+63*t)+"%)";
+        c.fillRect(x(b),yy,dx+0.5,dy+0.5);
+      }
+    });
+    const yy = (n-1-frame+0.5)*dy;
+    line(left,yy,x(256),yy,"#ffffff99");
+  } else {
+    const row = data.rows[frame];
+    if (!row) {
+      c.fillStyle = "#ffc46b"; c.fillText("Missing observation", x(128), height/2);
+    } else {
+      row.forEach((v,b) => {
+        if (v == null) {
+          c.fillStyle = "#ffc46b"; c.fillRect(x(b),0,dx,height);
+        } else {
+          c.fillStyle = "#69efd244"; c.fillRect(x(b),y(v),dx,height-y(v));
+          c.fillStyle = "#69efd2"; c.fillRect(x(b),y(v),dx,2);
+        }
+      });
+    }
+    if (level >= low && level <= high) line(left,y(level),x(256),y(level),"#ffc46b");
+  }
+  line(x(bin+0.5),0,x(bin+0.5),height,"white");
+}
+
+function render() {
+  const rows = data.rows, n = rows.length;
+  $("warning").textContent = data.warnings.join(" ");
+  if (!n) return;
+  if (follow) frame = n-1;
+  $("time").max = n-1;
+  $("time").value = frame;
+  $("follow").setAttribute("aria-pressed", follow);
+  $("count").textContent = (frame+1)+" / "+n;
+  $("export").disabled = false;
+  const level = $("threshold").valueAsNumber;
+  const series = rows.map(r=>r?.[bin]).filter(Number.isFinite);
+  const value = rows[frame]?.[bin];
+  $("stamp").textContent = utc(frame).replace("T"," ").replace(".000Z"," UTC");
+  $("freq").textContent = hz(bin)/1e6 + " MHz";
+  $("power").textContent = value == null ? "Missing" : value.toFixed(2)+" dB";
+  $("coverage").textContent = series.length+" / "+n;
+  $("occ").textContent = series.length && $("threshold").validity.valid && Number.isFinite(level) ?
+    (100*series.filter(x=>x>=level).length/series.length).toFixed(1)+"%" : "—";
+  let low = Infinity, high = -Infinity;
+  for (const row of rows) if (row) for (const v of row) if (v != null) {
+    low = Math.min(low, Math.floor(v)-1); high = Math.max(high, Math.ceil(v)+1);
+  }
+  $("legend").textContent = "Dark "+low+" → bright "+high+" dB";
+  draw($("plot"),false,low,high,level);
+  draw($("map"),true,low,high,level);
+}
+function seek(i) {
+  follow = false;
+  frame = Math.max(0,Math.min(data.rows.length-1,i));
+}
+for (const el of [$("plot"),$("map")]) {
+  el.onclick = e => {
+    if (!data.rows.length) return;
+    bin = Math.max(0,Math.min(255,Math.floor((e.offsetX-left)*256/(el.clientWidth-left-20))));
+    if (el === $("map")) seek(data.rows.length-1-Math.floor(e.offsetY*Math.max(10,data.rows.length)/(el.clientHeight-24)));
+    render();
+  };
+  el.onkeydown = e => {
+    if (!data.rows.length || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key==="ArrowLeft" || e.key==="ArrowRight") bin = Math.max(0,Math.min(255,bin+(e.key==="ArrowLeft"?-1:1)));
+    else seek(frame+(e.key==="ArrowUp"?1:-1));
+    render();
+  };
+}
+$("follow").onclick = () => {follow = !follow; render();};
+$("time").oninput = e => {seek(+e.target.value); render();};
+$("threshold").oninput = render;
+window.onresize = render;
+$("export").onclick = () => {
+  const lines = ["source,utc,frequency_hz,relative_db,diagnostic_warning"];
+  data.rows.forEach((row,i) => {
+    for (let b=0;b<256;b++) lines.push(["rtl_power",utc(i),hz(b),row?.[b]??"",data.warnings.length>0].join(","));
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\r\n")+"\r\n"],{type:"text/csv"}));
+  a.download = "sentinel-radio-"+data.start+".csv";
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+async function poll() {
+  try {
+    const res = await fetch("frames",{signal:AbortSignal.timeout(3000)});
+    if (!res.ok) throw Error();
+    data = await res.json();
+    $("status").textContent = data.state;
+    render();
+    if (data.state.startsWith("Capture")) return;
+  } catch {
+    $("status").textContent = "Disconnected";
+  }
+  setTimeout(poll,1000);
+}
+poll();

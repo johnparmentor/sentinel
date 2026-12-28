@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTINEL · Receiver</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="radio.css">
+<script defer src="radio.js"></script>
+</head>
+<body>
+<header><div><img src="mark.svg" alt="" width="35" height="35"><strong>SENTINEL</strong>
+<span>Private receiver</span><b id="status" role="status">Connecting</b></div></header>
+<main>
+<div class="title"><h1>Broadcast FM</h1><span>98–100 MHz · 256 bins · 1 s</span>
+<button id="export" disabled>Export session CSV</button></div>
+<p id="warning" role="alert"></p>
+<section class="stats">
+<div>Frequency <b id="freq">—</b></div><div>Relative power <b id="power">—</b></div>
+<div>Bin occupancy <b id="occ">—</b></div><div>Bin coverage <b id="coverage">—</b></div>
+</section>
+<section>
+<div class="title"><h2>Spectrum</h2><span id="stamp">Waiting for observations</span>
+<label>Threshold <input type="number" min="-300" max="300" step="0.1" value="6" id="threshold"> dB</label></div>
+<canvas tabindex="0" id="plot" aria-label="Relative power. Use left and right arrows to select a bin."></canvas>
+<div class="title"><h2>Waterfall</h2><span>Newest first · gaps in amber</span><span id="legend"></span></div>
+<canvas tabindex="0" id="map" aria-label="History. Click to inspect, or use arrows to select time and bin."></canvas>
+<div class="title"><button id="follow" aria-pressed="true">Follow latest</button>
+<input type="range" min="0" max="0" value="0" id="time" aria-label="Session time"><span id="count">0 slots</span></div>
+</section>
+<p>Select a frequency above to measure how often it reaches the threshold across the session. Missing samples are excluded. Coverage spans the first through last reports.</p>
+<p>Receive only · Automatic gain · Uncalibrated relative dB · UTC report times. Closing this tab does not stop the timed capture.</p>
+</main></body></html>

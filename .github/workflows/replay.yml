@@ -21,6 +21,8 @@ jobs:
       - name: Test synthetic observations and build offline dashboard
         run: |
           set -euo pipefail
+          python3 -ESBs -m unittest test_power test_listen
+          node --check radio.js
           node --version
           node --test replay.test.cjs events.test.cjs occupancy.test.cjs occupancy-crosscheck.test.cjs
           node pack.cjs
