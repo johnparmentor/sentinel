@@ -73,6 +73,7 @@ def check(host):
 
 
 ASSETS = {"radio.html": "text/html", "radio.js": "text/javascript",
+          "investigate.js": "text/javascript",
           "recording.js": "text/javascript", "radio.css": "text/css", "mark.svg": "image/svg+xml"}
 
 
@@ -218,6 +219,13 @@ def viewer(session, seconds=60):
                 try:
                     archive = session.minute(int(name[7:]))
                     body = json.dumps(archive, allow_nan=False).encode()
+                except (ValueError, OSError, subprocess.SubprocessError):
+                    return self.send_error(404)
+                kind = "application/json"
+            elif hasattr(session, "investigate") and name.startswith("investigate/"):
+                try:
+                    report = session.investigate(name[len("investigate/"):])
+                    body = json.dumps(report, allow_nan=False, separators=(",", ":")).encode()
                 except (ValueError, OSError, subprocess.SubprocessError):
                     return self.send_error(404)
                 kind = "application/json"

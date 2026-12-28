@@ -22,6 +22,17 @@ section {margin:12px 0}
 canvas {width:100%;height:215px;display:block;cursor:crosshair}
 #map {height:245px}
 #hours {height:130px;cursor:default}
+#research {margin-top:10px;border-block:1px solid #375065}
+#research p {margin:6px 0 12px}
+select {background:#122133;color:white;padding:8px;border:1px solid #375065;border-radius:7px;font:inherit}
+#rankings {max-height:246px;overflow:auto;display:grid;gap:5px}
+#rankings button {display:flex;flex-wrap:wrap;gap:3px 12px;text-align:left;align-items:center}
+#rankings b,#subject {color:#69efd2}
+#rankings span:last-child {margin-left:auto}
+#cursor {width:100%;padding:0}
+#trace {height:145px}
+#reading,#reason {color:#ffd189}
+#evidence {background:#090e16;padding:0 10px 8px;border-radius:8px}
 #minute {color-scheme:dark;max-width:100%}
 #changes {max-height:215px;overflow:auto;color:#ffc46b}
 #changes div {display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 0;border-bottom:1px solid #253141}

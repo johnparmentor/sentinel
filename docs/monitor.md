@@ -8,6 +8,8 @@ Run `python -ESBs listen.py user@host --monitor` from a trusted checkout after p
 2. Look for a new or stronger candidate. **Inspect bin** selects the frequency in the current live view. **Save minute** downloads the historical evidence when still available. Open the JSON with the offline dashboard and compare with a prior minute if desired. The live occupancy threshold does not tune the automatic detector.
 3. Export hourly totals or the latest 100 candidate groups. A bin is 7812.5 Hz wide starting at 98 MHz. A group can recur each minute. The public example uses synthetic data and a separate comparison tool.
 
+To rank older changes and look for repeating activity install the [read-only investigation tool](investigation.md).
+
 ## How a minute is scored
 
 The first report of the next minute closes the preceding observed UTC minute. A slot needs at least 128 of 256 bins. Subtract the observed band median for that second. Each bin needs 48 usable seconds and at least one consecutive pair. Take the strongest pair by its lower normalized level and keep the lower raw level of the same pair. A tie favors higher raw support. Missing observations break pairs. A burst straddling a minute boundary can be missed.
