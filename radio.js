@@ -72,6 +72,7 @@ function render() {
   $("follow").setAttribute("aria-pressed", follow);
   $("count").textContent = (frame+1)+" / "+n;
   $("export").disabled = false;
+  $("save").disabled = false;
   const level = $("threshold").valueAsNumber;
   const series = rows.map(r=>r?.[bin]).filter(Number.isFinite);
   const value = rows[frame]?.[bin];
@@ -121,6 +122,20 @@ $("export").onclick = () => {
   a.href = URL.createObjectURL(new Blob([lines.join("\r\n")+"\r\n"],{type:"text/csv"}));
   a.download = "sentinel-radio-"+data.start+".csv";
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("save").onclick = () => {
+  try {
+    const { seconds, ...snapshot } = data;
+    const json = SentinelRecording.encode(snapshot, seconds);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], {type:"application/json"}));
+    a.download = "sentinel-" + data.start + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    $("saveStatus").textContent = "Recording exported · " + data.rows.length + " slots · " + data.state;
+  } catch {
+    $("saveStatus").textContent = "Cannot save this recording. Check the receiver status.";
+  }
 };
 async function poll() {
   try {

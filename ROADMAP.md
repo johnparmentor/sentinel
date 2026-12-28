@@ -12,6 +12,10 @@ The first stable release answers a narrow question. **When did power rise in a f
 | 0.5 · Reliability | Exercise an unavailable device, busy lease, refused SSH, delayed reports, malformed output, disconnect and cancellation. Verify automatic timeout, release of the device and clean next run. Distinguish startup tuning warnings from running loss of lock. Check the frequency axis against a known reference before claiming tuning accuracy. |
 | 1.0 release candidate | Repeat three full two-minute sessions on the target, including one after an interrupted run. Compare independent calculations with exported results. Document prerequisites, clean setup, troubleshooting, recovery and privacy. Run offline tests and hosted x64 and ARM64 checks from the release revision. |
 
+## Private history verification
+
+The first end-to-end trial reopened a 35-report capture offline. Its 8,960 power values matched the receiver snapshot. The bin counts, occupancy, peak times and trace exports matched independent calculations across the full session, the first 30 seconds and the final five seconds. The capture carried a PLL warning. These checks establish replay fidelity only. The reliability and release-candidate trials remain open.
+
 ## When 1.0 is finished
 
 All rows above must have recorded results. Publish a protected immutable release with source, portable demo and checksums. Verify a clean download, restore the source backup in isolation and recheck the résumé link and public explanation against the release. Record limitations and any failed checks in the release notes. A working web demo alone does not close 1.0.

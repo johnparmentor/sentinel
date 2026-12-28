@@ -235,6 +235,82 @@ for (const [file, width, height] of [
     });
     await click("play");
     assert.equal(await get("play").getAttribute("aria-label"), "Play");
+    {
+      // A generated receiver-shaped capture crosses midnight and ends in a short window.
+      const rows = Array.from({ length: 32 }, () => Array(256).fill(2));
+      rows[0][128] = 6;
+      rows[1][128] = null;
+      rows[2] = null;
+      rows[30][128] = 9;
+      rows[31][128] = 9;
+      rows[30][129] = rows[31][129] = null;
+      const wire = require("./recording.js").encode(
+        {
+          state: "Capture failed or incomplete",
+          start: Date.UTC(2026, 0, 1, 23, 59, 30) / 1000,
+          warnings: ["Tuner reported PLL unlock. Frequency accuracy unverified."],
+          rows,
+          age: 0.5,
+        },
+        32,
+      );
+      const importText = (text) =>
+        get("file").setInputFiles({
+          name: "session.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(text),
+        });
+      await importText(wire);
+      await page.waitForSelector(".measured", { timeout: 4000 });
+      assert.match(await read("origin"), /Partial.*PLL/);
+      assert.equal(await read("duration"), "00:32");
+      assert.equal(await get("seek").getAttribute("max"), "31");
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await get("spectrum").evaluate((el) => {
+        const left = el.clientWidth < 500 ? 36 : 46;
+        const x = left + ((el.clientWidth - left - 12) * 128.75) / 256;
+        el.onclick({ offsetX: x, offsetY: 45 });
+      });
+      assert.equal(await read("bin"), "128");
+      await seek(1);
+      assert.equal(await read("power"), "No data");
+      const sample = await csvRows("export");
+      assert.equal(sample.length, 256);
+      assert.equal(sample[128][0], "rtl_power-v1");
+      assert.equal(sample[128][4], "");
+      await click("gap");
+      assert.equal(await get("seek").inputValue(), "2");
+      await click("occupancy");
+      assert.equal(await read("hitCount"), "3 / 30 frames");
+      assert.equal(await read("coverage"), "93.8%");
+      const trace = await csvRows("saveTrace");
+      assert.equal(trace[1][6], "missing");
+      assert.equal(trace[2][7], "");
+      assert.equal(trace[30][2], "2026-01-02T00:00:00.000Z");
+      await get("interval").selectOption("30");
+      assert.equal(await read("hitCount"), "2 / 2 frames");
+      await get("distribution").press("ArrowRight");
+      assert(await get("peak").isDisabled());
+      assert.equal(await read("duty"), "No data");
+      await get("distribution").press("ArrowLeft");
+      await click("peak");
+      await click("inspect");
+      assert.equal(await get("seek").inputValue(), "30");
+      await click("events");
+      assert.equal((await csvRows("eventExport")).length, 2);
+      await click("dismiss");
+      for (const bad of ["{}", "x".repeat(1048577)]) {
+        await importText(bad);
+        await page.waitForFunction(
+          () => document.getElementById("fileError").textContent.length > 0,
+        );
+        assert.equal(await read("power"), "9.00 dB");
+      }
+      await click("demo");
+      assert.equal(await read("frequency"), "905.1250");
+      await get("spectrum").press("ArrowRight");
+      assert.equal(await read("bin"), "251");
+    }
     assert.deepEqual(errors, []);
   });
 }

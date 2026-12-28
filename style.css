@@ -1109,3 +1109,28 @@ kbd {
     font-size: 10px;
   }
 }
+
+.recording {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.recording [hidden] { display: none; }
+#fileError, .measured #origin { color: var(--amber); }
+#load { color: var(--mint); }
+.measured .reading strong { font-size: 28px; }
+.measured .session { padding: 18px; }
+.session p { color: var(--muted); }
+.session p:nth-child(n+6) { color: var(--amber); }
+.measured .stats strong { overflow-wrap: anywhere; }
+.measured #binFrequency { font-size: 15px; }
+.measured .eventGrid { grid-template-columns: 1fr 1fr 1.25fr 0.8fr 1fr; }
+@media (max-width: 650px) {
+  .measured .eventGrid { grid-template-columns: 1fr 0.8fr 1.2fr 0.6fr; font-size: 11px; }
+  .measured .eventGrid > :last-child { display:none; }
+  .measured .reading strong { font-size: 24px; }
+}

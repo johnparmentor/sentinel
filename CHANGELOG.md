@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 preview 1
+
+- Added a private receiver viewer and versioned JSON recordings. Reopen them offline for replay, waterfall, threshold events, occupancy, history and CSV exports.
+- Preserved diagnostic warnings, missing bins, missing reports and shorter final analysis windows. The website demo remains synthetic.
+
 ## 0.1.0 preview 2
 
 - Added occupancy by frequency, band occupancy, coverage and a linked time-frequency map with fixed-bin power history.
