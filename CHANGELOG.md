@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 preview 1
+
+- Added ranked power-rise candidates with local baselines, time plots, peak navigation and CSV evidence.
+- Added a receiver availability check, bounded recovery monitoring and partial recordings after terminal cancellation.
+- Distinguished startup PLL diagnostics from warnings during reception. Version 2 recordings carry the timing and the reader still supports version 1. Absolute frequency remains unverified.
+
 ## 0.4.0 preview 1
 
 - Added a private receiver viewer and versioned JSON recordings. Reopen them offline for replay, waterfall, threshold events, occupancy, history and CSV exports.

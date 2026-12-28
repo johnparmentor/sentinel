@@ -167,3 +167,24 @@ test("rejects invented diagnostics, malformed slots and out-of-bounds power", ()
   const overflow = encode(snapshot(), 10).replace('"start":' + START, '"start":1e999');
   assert.throws(() => decode(overflow), RangeError);
 });
+
+test("timed receiver diagnostics retain phase and reject conflicting status", () => {
+  const clean = snapshot({
+    rows: Array.from({ length: 10 }, () => row()),
+    state: "Capture ended",
+    warnings: [WARNING],
+    phase: "startup",
+  });
+  const text = encode(clean, 10);
+  assert.equal(JSON.parse(text).schemaVersion, 2);
+  assert.equal(decode(text).phase, "startup");
+  assert.match(SentinelRecording.describe(decode(text))[0], /before first report/);
+  for (const phase of ["none", "running", "other"])
+    assert.throws(() => decode(text.replace("startup", phase)));
+  const partial = decode(
+    encode({ ...clean, state: "Capture failed or incomplete", phase: "running" }, 10),
+  );
+  assert.match(SentinelRecording.describe(partial)[0], /during reception/);
+  assert.throws(() => encode({ ...clean, warnings: [WARNING, DIAGNOSTIC] }, 10));
+  assert.equal(decode(encode(snapshot(), 10)).phase, undefined);
+});
