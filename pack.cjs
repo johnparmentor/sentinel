@@ -7,16 +7,19 @@ const { createHash } = require("node:crypto");
 const read = (name) => fs.readFileSync(path.join(__dirname, name), "utf8").replace(/\r\n/g, "\n");
 const hash = (text) => "'sha256-" + createHash("sha256").update(text).digest("base64") + "'";
 const css = read("style.css");
-const js = read("replay.js") + "\n" + read("dashboard.js");
+const js = ["replay.js", "events.js", "dashboard.js"].map(read).join("\n");
 const logo = "data:image/svg+xml;base64," + Buffer.from(read("mark.svg")).toString("base64");
 const license = read("LICENSE").replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const html = read("index.html")
-  .replace("</body>", () => "<pre hidden>Copyright 2026 John Armentor\n" + license + "</pre></body>")
+  .replace(
+    "</body>",
+    () => "<pre hidden>Copyright 2026 John Armentor\n" + license + "</pre></body>",
+  )
   .replaceAll("mark.svg", logo)
   .replace("style-src 'self'", "style-src " + hash(css))
   .replace("script-src 'self'", "script-src " + hash(js))
   .replace('<link rel="stylesheet" href="style.css">', () => "<style>" + css + "</style>")
-  .replace(/  <script defer src="(replay|dashboard)\.js"><\/script>\n/g, "")
+  .replace(/  <script defer src="(replay|events|dashboard)\.js"><\/script>\n/g, "")
   .replace("</body>", () => "<script>" + js + "</script></body>");
 const dir = path.join(__dirname, "dist");
 fs.mkdirSync(dir, { recursive: true });
